@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from d2_trader.config import Settings, get_settings
 
 
@@ -30,6 +32,14 @@ def test_the_operators_terror_zones_are_watched_by_default():
     for zone in ("Chaos Sanctuary", "Worldstone Keep", "Travincal", "Durance of Hate"):
         assert zone in defaults.terror_zone_watch
     assert "Catacombs" in defaults.terror_zone_watch
+
+
+def test_the_templates_quoted_watch_list_reads_as_the_default(monkeypatch):
+    # dotenv-linter wants a value with spaces quoted; the quotes must not reach the setting.
+    monkeypatch.delenv("TERROR_ZONE_WATCH", raising=False)
+    template = Path(__file__).resolve().parents[1] / ".env.example"
+    from_template = Settings(_env_file=template, database_url="x").terror_zone_watch
+    assert from_template == Settings(_env_file=None, database_url="x").terror_zone_watch
 
 
 def test_terror_zones_are_polled_no_faster_than_the_trackers_cache():
