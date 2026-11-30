@@ -31,6 +31,11 @@ async def test_the_footer_credits_diablo2io(client):
     assert "Data courtesy of" in (await client.get("/")).text
 
 
+async def test_the_footer_links_back_to_the_terror_zone_tracker(client):
+    # d2runewizard's fair use asks for a visible link back wherever its data is used.
+    assert 'href="https://d2runewizard.com/terror-zone-tracker"' in (await client.get("/")).text
+
+
 async def test_every_page_links_a_tab_icon_that_is_served(client):
     assert 'rel="icon" href="/static/favicon.svg?v=' in (await client.get("/")).text
     icon = await client.get("/static/favicon.svg")

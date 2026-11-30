@@ -115,6 +115,7 @@ def settings(database_url) -> Settings:
         diablo2io_min_interval_s=0,
         traderie_min_interval_s=0,
         blizzard_min_interval_s=0,
+        d2runewizard_min_interval_s=0,
     )
 
 
