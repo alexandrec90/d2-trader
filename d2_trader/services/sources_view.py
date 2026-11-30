@@ -15,6 +15,7 @@ JOB_LABELS = {
     "traderie": "Prices: Traderie",
     "rates": "Rune rates (Traderie)",
     "goods": "Gems, shards, keys and the like (Traderie)",
+    "terror_zones": "Terror zones (d2runewizard.com)",
 }
 
 

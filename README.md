@@ -53,6 +53,7 @@ Read this before changing what the collectors do. Each source's rules were check
 | diablo2.io | Item catalog; last 10 sales per item, 3 days late | Automatic, daily, inside its robots.txt, one page a minute |
 | Traderie | Live asks, bids and completed trades, per market | Automatic, hourly, when `TRADERIE_ENABLED=true` |
 | d2jsp | Forum gold prices | **By hand only**, on the Import page |
+| d2runewizard.com | The online terror zone, now and next | Automatic, every 5 minutes, through its open API |
 
 **Traderie is on, by the operator's decision.** Its
 [Terms of Service](https://traderie.com/termsofservice), section 4, say you agree not to
@@ -67,6 +68,16 @@ undocumented, and could change without notice.
 botting or automation of any features within d2jsp", including page refreshing, and its
 forums sit behind a bot challenge. Read a thread yourself and paste the lines into the
 Import page. A pasted rune price list is also what measures the forum gold rate.
+
+**Terror zones come from d2runewizard.com**, checked 2026-11-30. Its tracker API is
+offered for integrations ([fair use](https://d2runewizard.com/integration)): link back
+to the tracker wherever the data shows (the footer does), poll no faster than its cache,
+keep the data in this app. Its zones are player reports, so a wrong or late "next" is
+possible. A zone in `TERROR_ZONE_WATCH` sends a notification when it is next or up. Two
+alternatives were ruled out. d2emu.com's Terms forbid scraping and API use without
+permission, and its page encodes zone names against bots. And the rotation computed from
+the game's `desecratedzones.json` is the offline plan: online servers use another seed,
+and it disagreed with Battle.net on the day it was checked.
 
 **A site that refuses this app is left alone.** `d2_trader/sources/http.py` is the only
 HTTP path. It honours robots.txt, identifies itself honestly, and waits a random gap

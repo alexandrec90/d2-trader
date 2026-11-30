@@ -50,6 +50,17 @@ class Settings(BaseSettings):
     # offers they can take, so the Runes and Trade up pages leave them out. Empty keeps all.
     traderie_username: str = "rakanishoes"
 
+    # Terror zones, from d2runewizard.com's open tracker API (README, "Data sources").
+    terror_zones_enabled: bool = True
+    # Its cache lives 30s to a few minutes; the next zone is known for most of a slot.
+    terror_zone_poll_minutes: int = 5
+    # A reading this soon after a change may still be the last slot's.
+    terror_zone_settle_minutes: int = 3
+    d2runewizard_min_interval_s: float = 5.0
+    # Comma separated; each matches any zone whose name contains it. The operator's choice
+    # (2026-11-30): the zones worth dropping everything for.
+    terror_zone_watch: str = "Chaos Sanctuary,Worldstone Keep,Travincal,Durance of Hate,Catacombs"
+
     discord_webhook_url: str | None = None
     ntfy_url: str | None = None
 
