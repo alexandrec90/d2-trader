@@ -19,7 +19,10 @@ MID_SLOT = datetime(2026, 11, 30, 19, 51, tzinfo=UTC)
 @pytest.mark.parametrize(
     ("now", "start"),
     [
-        (datetime(2026, 11, 30, 19, 51, 12, 5, tzinfo=UTC), datetime(2026, 11, 30, 19, 30, tzinfo=UTC)),
+        (
+            datetime(2026, 11, 30, 19, 51, 12, 5, tzinfo=UTC),
+            datetime(2026, 11, 30, 19, 30, tzinfo=UTC),
+        ),
         (datetime(2026, 11, 30, 19, 29, 59, tzinfo=UTC), datetime(2026, 11, 30, 19, 0, tzinfo=UTC)),
         (datetime(2026, 11, 30, 20, 0, tzinfo=UTC), datetime(2026, 11, 30, 20, 0, tzinfo=UTC)),
     ],
