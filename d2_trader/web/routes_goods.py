@@ -16,18 +16,12 @@ from d2_trader.rune_model import RuneFit
 from d2_trader.seasons import Season
 from d2_trader.services.calendar import current_state
 from d2_trader.services.goods_values import fit_market_goods
+from d2_trader.services.offers import open_offers, valuation_rates
 from d2_trader.services.rune_values import RuneAsks, fit_market, measured_markets, rank_asks
 from d2_trader.trend import PathPoint
 from d2_trader.web.charts import Chart, rune_chart
 from d2_trader.web.pages import render
-from d2_trader.web.routes_runes import (
-    Db,
-    PageMarket,
-    hours_label,
-    market_query,
-    open_offers,
-    valuation_rates,
-)
+from d2_trader.web.routes_runes import Db, PageMarket, hours_label, market_query
 
 router = APIRouter()
 

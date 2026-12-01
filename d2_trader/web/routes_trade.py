@@ -18,17 +18,11 @@ from d2_trader.services.holdings import (
     read_quantities,
     save_holdings,
 )
+from d2_trader.services.offers import open_offers, valuation_rates
 from d2_trader.services.rune_values import FAIR_MARGIN, fit_market, measured_markets, trade_ups
 from d2_trader.services.visits import visited_urls
 from d2_trader.web.pages import get_session, render
-from d2_trader.web.routes_runes import (
-    PageMarket,
-    hours_label,
-    market_query,
-    open_offers,
-    page_market,
-    valuation_rates,
-)
+from d2_trader.web.routes_runes import PageMarket, hours_label, market_query, page_market
 
 router = APIRouter()
 Db = Annotated[AsyncSession, Depends(get_session)]
