@@ -188,21 +188,22 @@ def rank_asks(
     return ranked
 
 
-# How far over the model's value a trade up may cost and still count as fair: the model's
-# own interval is about this wide, so a tighter line would only sort noise.
-FAIR_MARGIN = 0.10
-TRADE_UPS = 25
+# The runes worth hunting a bargain on: Mal and above, the mid and high runes.
+HIGH_FROM = "mal"
+HIGH_RUNES = frozenset(RUNES[RUNES.index(HIGH_FROM) :])
+DISCOUNTS = 25
 RUNE_SET = frozenset(RUNES)
 
 
 @dataclass(frozen=True)
-class TradeUp:
-    """An open offer that hands you a rune worth more than any rune you pay with."""
+class Discount:
+    """An open offer that hands you a Mal or higher for less than today's values say."""
 
     listing: Listing
+    rune: str  # The most valuable rune you get.
     get: Alternative  # What you receive...
     pay: Alternative  # ...and what you hand over for it.
-    ratio: float  # What you pay over what you get, at today's values: under 1 is a discount.
+    ratio: float  # What you pay over what you get, at today's values: always under 1.
 
 
 def bait_floors(
@@ -227,35 +228,33 @@ def _sides(rune: str, listing: Listing) -> Iterable[tuple[Alternative, Alternati
 
 @dataclass(frozen=True)
 class _Terms:
-    """What every offer in one `trade_ups` call is judged against."""
+    """What every offer in one `discounts` call is judged against."""
 
     rates: Mapping[str, float]
     floors: Mapping[str, float]
     have: Mapping[str, float] | None
-    margin: float
 
 
-def _climbs(get: Alternative, pay: Alternative, rates: Mapping[str, float]) -> str | None:
-    """The best rune received, if every lot is valued and every rune paid is worth less."""
-    if any(c not in TRADED or c not in rates or q <= 0 for c, q in [*get, *pay]):
+def _high_rune(get: Alternative, pay: Alternative, rates: Mapping[str, float]) -> str | None:
+    """The best rune received, if it is Mal or higher, every lot is valued and something
+    other than that rune is paid for it."""
+    if not pay or any(c not in TRADED or c not in rates or q <= 0 for c, q in [*get, *pay]):
         return None
     got = [c for c, _ in get if c in RUNE_SET]
-    paid = [c for c, _ in pay if c in RUNE_SET]
-    if not got or not paid:
+    if not got:
         return None
     top = max(got, key=rates.__getitem__)
-    return None if any(rates[c] >= rates[top] for c in paid) else top
+    if top not in HIGH_RUNES or any(c == top for c, _ in pay):
+        return None
+    return top
 
 
-def _trade_up(
+def _discount(
     listing: Listing, get: Alternative, pay: Alternative, terms: _Terms
-) -> TradeUp | None:
-    """The offer as a trade up, or None if it is not one, not fair, bait or unaffordable.
-
-    Goods may ride along on either side; the runes are what must climb.
-    """
+) -> Discount | None:
+    """The offer as a discount, or None if it is not one, bait or unaffordable."""
     rates = terms.rates
-    top = _climbs(get, pay, rates)
+    top = _high_rune(get, pay, rates)
     if top is None:
         return None
     if terms.have is not None and any(q > terms.have.get(c, 0) for c, q in pay):
@@ -266,39 +265,36 @@ def _trade_up(
     ratio = cost / worth
     # The floor is the cheapest honest offer itself, priced another way round: a hair of
     # rounding must not push that offer under its own floor.
-    if ratio > 1 + terms.margin or rates[top] * ratio < terms.floors.get(top, 0) * (1 - 1e-9):
+    if ratio >= 1 or rates[top] * ratio < terms.floors.get(top, 0) * (1 - 1e-9):
         return None
-    return TradeUp(listing, get, pay, ratio)
+    return Discount(listing, top, get, pay, ratio)
 
 
-def trade_ups(
+def discounts(
     rows: Iterable[tuple[str, Listing]],
     rates: Mapping[str, float],
     have: Mapping[str, float] | None = None,
-    margin: float = FAIR_MARGIN,
-    limit: int = TRADE_UPS,
-) -> list[TradeUp]:
-    """Open offers to trade lower runes up into a higher one, at a fair price or better.
+    limit: int = DISCOUNTS,
+) -> list[Discount]:
+    """Open offers that hand you a Mal or higher rune for less than today's values.
 
-    An offer counts when you pay at least one rune, get at least one, and every rune you
-    pay with is worth less than the best one you get: "Ist for 4 Pul" or "Ist for 3 Pul
-    + 2 Perfect Amethyst" from a seller, "wants 4 Pul, pays an Ist" from a buyer. Measured
-    goods may make up either side; anything else, or a good with no value yet, rules the
-    offer out. Each alternative is its own offer, since you pick which to pay. Given
-    `have`, only what it can pay for is kept. Bait is left out as `rank_asks` leaves it
-    out. Best ratio first, then the highest rune.
+    A seller's ask ("Ber for 12 Ist") or a buyer's bid paid in the rune ("wants 12 Ist,
+    pays a Ber") both count; measured goods may make up either side, and anything else,
+    or a good with no value yet, rules the offer out. Each alternative is its own offer,
+    since you pick which to pay. Given `have`, only what it can pay for is kept. Bait is
+    left out as `rank_asks` leaves it out. Deepest discount first, then the highest rune.
     """
     rows = list(rows)
-    terms = _Terms(rates, bait_floors(rows, rates), have, margin)
+    terms = _Terms(rates, bait_floors(rows, rates), have)
     found = []
     for name, listing in rows:
         if listing.kind not in ("ask", "bid"):
             continue
         for get, pay in _sides(normalize_currency(name), listing):
-            offer = _trade_up(listing, get, pay, terms)
+            offer = _discount(listing, get, pay, terms)
             if offer is not None:
                 found.append(offer)
-    found.sort(key=lambda t: (t.ratio, -max(rates[c] for c, _ in t.get)))
+    found.sort(key=lambda d: (d.ratio, -rates[d.rune]))
     return found[:limit]
 
 

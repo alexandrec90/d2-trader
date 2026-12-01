@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Holdings · D2 Trader{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Holdings</h1>
+  <p class="muted">{{ market.label }} · what you hold, so the <a href="/market?{{ query }}">Market</a> page lists only the discounts on {{ high_from }} and above that you can pay for</p>
+  {% if markets | length > 1 %}
+  <nav class="market-picker" aria-label="Market">
+    {% for m, q in markets %}
+      <a href="/holdings?{{ q }}" {% if m == market %}aria-current="page"{% endif %}>{{ m.label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
+
+<section class="card holdings-card">
+  <h2>What you hold</h2>
+  <p class="muted">Saved for {{ market.label }}; each market keeps its own.{% if held %} <a href="/market?{{ query }}#discounts">See the discounts you can afford</a>.{% endif %}</p>
+  <form method="post" action="/holdings" class="holdings">
+    <input type="hidden" name="platform" value="{{ market.platform }}">
+    <input type="hidden" name="mode" value="{{ market.mode }}">
+    <input type="hidden" name="ladder" value="{{ 'true' if market.ladder else 'false' }}">
+    <input type="hidden" name="version" value="{{ market.game_version }}">
+    {% for g in groups %}
+    {# Opened by the page, so it must not pause live updates as a hand-opened one does. #}
+    <details class="holding-group" {% if not g.folded %}open data-keeps-live{% endif %}>
+      <summary>{{ g.title }}</summary>
+      <div class="holding-grid">
+        {% for currency, name, count in g.rows %}
+        <label><span>{{ name }}</span>
+          <input type="number" name="held:{{ currency }}" value="{{ count if count else '' }}" min="0" step="1" inputmode="numeric" placeholder="0">
+        </label>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    <button type="submit">Save</button>
+  </form>
+</section>
+{% endblock %}

@@ -12,10 +12,9 @@ from d2_trader.db import Sessions, make_engine, make_sessions
 from d2_trader.services.calendar import ensure_seed_seasons
 from d2_trader.web import (
     routes_admin,
-    routes_goods,
+    routes_holdings,
     routes_listings,
-    routes_runes,
-    routes_trade,
+    routes_market,
     routes_watch,
 )
 
@@ -38,8 +37,7 @@ def create_app(sessions: Sessions | None = None, settings: Settings | None = Non
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     app.include_router(routes_watch.router)
     app.include_router(routes_admin.router)
-    app.include_router(routes_runes.router)
-    app.include_router(routes_goods.router)
-    app.include_router(routes_trade.router)
+    app.include_router(routes_market.router)
+    app.include_router(routes_holdings.router)
     app.include_router(routes_listings.router)
     return app

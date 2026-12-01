@@ -1,4 +1,4 @@
-"""What the operator holds in each market, kept so the Trade up page need not ask again.
+"""What the operator holds in each market, kept so the Market page can filter its discounts.
 
 A ladder stash and a non-ladder one are different stashes, so each market has its own.
 """

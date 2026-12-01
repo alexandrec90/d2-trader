@@ -20,7 +20,7 @@ from datetime import date, datetime
 
 from d2_trader.trend import fit_path
 
-# The per-rune table on the Rates page describes this many recent days. The rate itself
+# The per-rune table in the Market page's rates describes this many recent days. The rate itself
 # uses every reading.
 WINDOW_DAYS = 7
 

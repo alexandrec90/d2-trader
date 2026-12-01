@@ -112,7 +112,7 @@ async def collect_rune_listings(
 ) -> int:
     """Store a market's latest sales of every rune Traderie lists by id, and its open asks and bids.
 
-    Sales feed the rune model; asks and bids are the offers the Runes page ranks.
+    Sales feed the rune model; asks and bids are the offers the Market page ranks.
     """
     stored = 0
     pairs = [(r, i, kind) for r, i in traderie.RUNE_ITEM_IDS.items() for kind in LISTING_KINDS]

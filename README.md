@@ -94,14 +94,14 @@ the one thing priced on both sides:
 
 1. Every fg price of a rune is one reading: the rune's value in Ist from Traderie's
    rune-for-rune trades, over the fg it went for.
-2. All readings, from every rune and every day, feed the price model below. The Rates
-   page shows the rate today with its 95% interval, its history, and the last week's
+2. All readings, from every rune and every day, feed the price model below. The Market
+   page's rates section shows the rate today with its 95% interval, its history, and the last week's
    readings by rune.
 3. Every fg price is valued at the model's rate for its own day.
 
 So keep it fed: paste a d2jsp rune price list now and then (Import, "Rune price list").
 Between pastes the rate carries on, its interval widening to say how stale it is.
-Setting `fg` by hand on the Rates page pins it instead, until cleared.
+Setting `fg` by hand on the Market page pins it instead, until cleared.
 
 ## Live pages
 
@@ -156,7 +156,7 @@ D2R has no money, so every price is valued in **Ist runes**. A listing may offer
 alternatives ("Ber or 2 Lo"): a seller is held to the cheapest, a buyer to the best. A
 lot is divided per item; a Traderie listing marked as stock is priced each, however many
 the seller has. A listing paid in something with no rate is left out rather
-than guessed, and any rate can be overridden on the Rates page.
+than guessed, and any rate can be overridden on the Market page.
 
 **Rune values** come from one model per market (`rune_model.py`). Every hour (`RATES_POLL_HOURS`) the
 collector stores each rune's latest completed sales on Traderie, then fits every rune's
@@ -171,26 +171,27 @@ value in Ist at once from every rune-for-rune trade since the season began:
   lets every value jump, and the noise levels are fitted, not assumed. A rune named in
   fewer than 5 trades keeps its seed (measured 2026-11-06).
 
-The **Runes** page charts every traded rune's value over time, one small chart each on
-its own axis (runes span 0.3 to 30 Ist): the model's line and 95% band, and a dot for
-each day's median trade, its other side valued at the model's estimate for that day.
-Under each chart are the rune's 10 cheapest open offers, with how far each sits from the
-estimate; bait prices are hidden and counted. An offer is somebody who has the rune, at
+The **Market** page lists every traded rune's and good's value today, with its value in
+Ber (or how many an Ist buys) and how far its cheapest open offer sits from it. Click one
+to chart it: the model's line and 95% band, and a dot for each day's median trade, its
+other side valued at the model's estimate for that day, with its 10 cheapest open offers
+beside it; bait prices are hidden and counted. An offer is somebody who has the rune, at
 their cheapest alternative, or somebody who wants another rune and pays in this one
 ("wants 2 Ist, has 5 Um" sells Um at 0.4 Ist). A bundle of runes is listed under its
 most valuable one, at the bundle's discount; a bid paid in anything but runes and measured goods is left out.
 The rates job fetches them with the trades, so they are as fresh as its last run.
-The **Trade up** tab lists the open offers that hand you a higher rune for lower ones at
-no more than 10% over the estimate: you pay at least one rune, and every rune you pay with
-is worth less than the best one you get, from sellers ("Ist for 3 Pul + 2 Perfect
-Amethyst") and buyers ("wants 4 Pul, pays an Ist") alike, best price first. Measured goods
-may make up either side. Beside it, a count per rune and good records what you hold,
-saved per market (a ladder stash is not a non-ladder one); once saved, the list keeps
-only the offers those holdings can pay for, with a link to show every one.
+At the top, the page lists the open offers that hand you **Mal or a higher rune for less
+than it is worth today**, from sellers ("Ber for 11 Ist") and buyers ("wants 11 Ist, pays
+a Ber") alike, deepest discount first; measured goods may make up either side. The
+**Holdings** tab records a count per rune and good of what you hold, saved per market (a
+ladder stash is not a non-ladder one); once saved, the discounts keep only the offers
+those holdings can pay for, with a link to show every one. The page also holds the deal
+checker and the rates (below). The old Runes, Trade up, Currencies and Rates addresses
+redirect to it.
 An offer's link opens its listing through the dashboard, which remembers the visit: an
 offer already opened is dimmed and marked "seen" on every page that lists it. Offers
-posted by `TRADERIE_USERNAME` (yours) are left out of both tabs: one you posted is not
-one you can take.
+posted by `TRADERIE_USERNAME` (yours) are left out: one you posted is not one you can
+take.
 `python -m d2_trader rune-value lo` prints one rune's value today with its 95% interval
 and its last two weeks (`--mode`, `--non-ladder`, `--version` pick the market). Checked on
 simulated rune markets (`tests/test_rune_model.py`), the interval held the true value on
@@ -205,11 +206,11 @@ alternatives or paid in a mix are left out. Every `GOODS_POLL_HOURS` (3) a job c
 good's sales, asks and bids, about 90 requests and 11 minutes a market. A good
 with fewer than 5 trades is charted, but values nothing else.
 
-The **Currencies** page charts each good with its cheapest offers, and checks a deal: type
+The **Market** page charts each good as it does a rune, and checks a deal: type
 what you give and what you get ("20 deep shards", "1 ist") for the gain in value, its 95%
 interval and the break-even amount. Under 5% either way is fair; a gain the interval
-cannot tell from zero is too close to call. A rune offered for goods is ranked on the
-Runes page, under that rune.
+cannot tell from zero is too close to call. A rune offered for goods is ranked under that
+rune.
 
 **The estimated price** (and the forum gold rate) come from one model, in `trend.py`.
 Prices are not independent from day to day: today's is yesterday's plus a step, and the

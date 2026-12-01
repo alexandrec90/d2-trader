@@ -32,11 +32,11 @@ class Settings(BaseSettings):
     diablo2io_poll_hours: int = 24
     season_poll_hours: int = 6
     catalog_poll_days: int = 7
-    # Rune trades and the rune asks the Runes page lists. Hourly by the operator's choice
+    # Rune trades and the rune asks the Market page lists. Hourly by the operator's choice
     # (2026-11-23): a cheap ask sells within minutes, so one fetched 12 hours ago is gone.
     rates_poll_hours: int = 1
     # Gems, shards, keys and the like: about 90 requests a market, more than twice what the
-    # runes cost, so less often. Their offers on the Currencies page are up to this old.
+    # runes cost, so less often. Their offers on the Market page are up to this old.
     goods_poll_hours: int = 3
 
     # How long an ask stays live after a collector last saw it.
@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     listing_max_age_hours: int = 24
 
     # The operator's own Traderie username (2026-11-26): offers they posted are not
-    # offers they can take, so the Runes and Trade up pages leave them out. Empty keeps all.
+    # offers they can take, so the Market page leaves them out. Empty keeps all.
     traderie_username: str = "rakanishoes"
 
     # Terror zones, from d2runewizard.com's open tracker API (README, "Data sources").

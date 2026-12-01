@@ -1,4 +1,4 @@
-"""Everything around the watchlists: inbox, calendar, rates, imports, source health."""
+"""Everything around the watchlists: inbox, calendar, rate pins, imports, source health."""
 
 import os
 from dataclasses import dataclass, field
@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from d2_trader.currency import SEED_RATES, normalize_currency
+from d2_trader.currency import normalize_currency
 from d2_trader.markets import MarketKey, d2jsp_forum_url
 from d2_trader.release import RELEASE_ENV
 from d2_trader.models import utcnow
@@ -124,21 +124,21 @@ async def fg_sections(session: AsyncSession, now: datetime) -> list[FgMarket]:
     return sections
 
 
-@router.get("/rates", response_class=HTMLResponse)
-async def rates_page(request: Request, session: Db):
+async def rates_context(session: AsyncSession, now: datetime) -> dict[str, object]:
+    """What the Market page's rates section shows: forum gold, and every rate by source."""
     rows = await rate_rows(session)
     manual = {r.currency for r in rows if r.source == "manual"}
-    return await render(
-        request,
-        session,
-        "rates.html",
-        rates=await load_rates(session, None),
-        seeds=SEED_RATES,
-        manual=manual,
-        derived=[r for r in rows if r.source == "derived"],
-        fg_markets=await fg_sections(session, utcnow()),
-        fg_pinned="fg" in manual,
-    )
+    return {
+        "rates": await load_rates(session, None),
+        "manual": manual,
+        "derived": [r for r in rows if r.source == "derived"],
+        "fg_markets": await fg_sections(session, now),
+        "fg_pinned": "fg" in manual,
+    }
+
+
+# The rates live on the Market page, in its own section.
+RATES_PAGE = "/market"
 
 
 @router.post("/rates")
@@ -149,17 +149,17 @@ async def save_rate(
 ):
     key = normalize_currency(currency)
     if key == "ist":
-        return redirect("/rates", error="Ist is the unit, so it is always 1")
+        return redirect(RATES_PAGE, error="Ist is the unit, so it is always 1")
     await set_manual_rate(session, key, value_ist)
     await session.commit()
-    return redirect("/rates", message=f"{key.title()} set to {value_ist:g} Ist")
+    return redirect(RATES_PAGE, message=f"{key.title()} set to {value_ist:g} Ist")
 
 
 @router.post("/rates/{currency}/clear")
 async def clear_rate(currency: str, session: Db):
     await clear_manual_rate(session, currency)
     await session.commit()
-    return redirect("/rates")
+    return redirect(RATES_PAGE)
 
 
 @router.get("/import", response_class=HTMLResponse)

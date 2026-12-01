@@ -147,7 +147,7 @@ class CurrencyRate(Base):
 
 
 class Holding(Base):
-    """How many of a rune or good the operator holds in one market, for the Trade up page."""
+    """How many of a rune or good the operator holds in one market, for the Holdings page."""
 
     __tablename__ = "holdings"
     __table_args__ = (UniqueConstraint("market_id", "currency"),)
