@@ -45,7 +45,9 @@ def test_the_operators_rune_deals_are_mal_and_up_at_ten_percent_by_default():
 
 
 def test_a_rune_deal_floor_is_read_as_a_rune_name():
-    assert Settings(_env_file=None, database_url="x", rune_deal_floor=" Ber ").rune_deal_floor == "ber"
+    assert (
+        Settings(_env_file=None, database_url="x", rune_deal_floor=" Ber ").rune_deal_floor == "ber"
+    )
 
 
 def test_a_rune_deal_floor_that_is_no_rune_fails_at_startup():
