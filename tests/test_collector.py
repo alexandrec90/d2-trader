@@ -242,6 +242,28 @@ async def test_rune_asks_are_kept_but_never_value_a_rune(session, settings):
     assert (await load_rates(session, default.id))["jah"] == SEED_RATES["jah"]
 
 
+def ber_asks() -> dict[str, list[dict]]:
+    """Ber at its 12.5 Ist seed three times, then 12% and 4% under it; Pul far under."""
+    asks = [sold_for_ist(n, ist) for n, ist in enumerate((12.5, 12.5, 12.5, 11.0, 12.0))]
+    return {"ber": asks, "pul": [sold_for_ist(9, 0.1)]}
+
+
+async def test_the_rates_job_sends_each_high_rune_deal_once(session, settings):
+    settings.traderie_enabled = True
+    await collector.refresh_rates(session, settings, NOW, rune_listings({}, ber_asks()))
+    await collector.refresh_rates(session, settings, NOW, rune_listings({}, ber_asks()))
+    [row] = (await session.execute(select(Notification))).scalars()
+    assert row.kind == "rune_deal"
+    assert row.title == "Ber 12% under estimate"
+    assert row.url.startswith("/listings/") and row.url.endswith("/open")
+
+
+async def test_rune_deals_can_be_switched_off(session, settings):
+    off = settings.model_copy(update={"traderie_enabled": True, "rune_deals_enabled": False})
+    await collector.refresh_rates(session, off, NOW, rune_listings({}, ber_asks()))
+    assert await count(session, Notification) == 0
+
+
 async def test_a_rune_with_too_few_trades_keeps_its_seed(session, settings, watch):
     settings.traderie_enabled = True
     sales = rune_sales({"jah": [sold_for_ist(n, 40) for n in range(4)]})

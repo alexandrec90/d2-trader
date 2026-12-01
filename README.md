@@ -244,6 +244,13 @@ for while a tab is open. To reach your phone, set `DISCORD_WEBHOOK_URL` or `NTFY
 `.env` and restart the stack. A rule fires once per crossing, rearms when the price moves
 3% back past the line, and honours a quiet period you choose.
 
+**Rune deals** need no watch. After each rates run, every open offer of Mal or higher
+(`RUNE_DEAL_FLOOR`) at least 10% under the model's estimate (`RUNE_DEAL_DISCOUNT`) sends
+one notification, in every measured market, linking to the offer. It is valued exactly as
+the Runes page values it: asks and bids alike, your own left out, bait never counted. An
+offer is announced once, and again only if its poster edits it. Ladder deals pause
+between seasons. `RUNE_DEALS_ENABLED=false` turns them off.
+
 The dashboard has no login and binds to loopback only. Keep it that way.
 
 In VS Code, `Ctrl+Shift+B` runs the default build task and the task quick-pick
