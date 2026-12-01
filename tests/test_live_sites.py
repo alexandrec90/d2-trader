@@ -10,6 +10,9 @@ it asks for a minute between requests, so it is fetched from this workstation, n
 and not from a runner on every merge. A challenge is an answer (`d2_trader/sources/http.py`),
 so a runner it refused would be a red no fix could honestly clear.
 
+d2runewizard.com's terror zone tracker is `ci_e2e` too: an open API meant for bots, which
+run from servers, read once per run, well inside its fair use.
+
 Traderie is absent on purpose: its terms forbid automated access, and this tier runs
 unattended. So is d2jsp, whose rules forbid automation and which nothing here touches.
 """
@@ -19,7 +22,7 @@ from datetime import UTC, datetime
 import pytest
 
 from d2_trader.config import get_settings
-from d2_trader.sources import blizzard, diablo2io
+from d2_trader.sources import blizzard, d2runewizard, diablo2io
 from d2_trader.sources.http import Pace, PoliteClient
 
 # A runeword page, since those are the items that trade most often.
@@ -36,6 +39,13 @@ async def test_blizzard_still_publishes_a_readable_schedule():
         dates, article = await blizzard.fetch_latest_schedule(site, datetime.now(UTC))
     assert article is not None, "no ladder season article on Blizzard's news page"
     assert dates, f"no schedule lines parsed from {article.url}"
+
+
+@pytest.mark.ci_e2e
+async def test_the_terror_zone_tracker_still_names_the_current_zone():
+    async with client(2.0) as site:
+        zones = await d2runewizard.fetch_tracker(site)
+    assert zones.current, f"no current zone in d2runewizard's reply: {zones}"
 
 
 @pytest.mark.local

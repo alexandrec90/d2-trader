@@ -97,6 +97,12 @@ def job_specs(settings: Settings) -> list[JobSpec]:
             timedelta(hours=settings.goods_poll_hours),
             enabled=traderie,
         ),
+        JobSpec(
+            "terror_zones",
+            collector.watch_terror_zones,
+            timedelta(minutes=settings.terror_zone_poll_minutes),
+            enabled=settings.terror_zones_enabled,
+        ),
     ]
 
 

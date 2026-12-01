@@ -31,6 +31,11 @@ async def test_the_footer_credits_diablo2io(client):
     assert "Data courtesy of" in (await client.get("/")).text
 
 
+async def test_the_footer_links_back_to_the_terror_zone_tracker(client):
+    # d2runewizard's fair use asks for a visible link back wherever its data is used.
+    assert 'href="https://d2runewizard.com/terror-zone-tracker"' in (await client.get("/")).text
+
+
 async def test_every_page_links_a_tab_icon_that_is_served(client):
     assert 'rel="icon" href="/static/favicon.svg?v=' in (await client.get("/")).text
     icon = await client.get("/static/favicon.svg")
@@ -65,6 +70,17 @@ async def test_only_a_section_opened_by_hand_pauses_live_updates(client):
     script = (await client.get("/static/app.js")).text
     assert "main details[open]:not([data-keeps-live])" in script
     assert 'querySelector("main details[open]")' not in script
+
+
+async def test_opening_a_listing_marks_it_without_waiting_for_a_redraw(client):
+    """The script marks the clicked row as `offer_link` and `visited_class` would, and on
+    a middle click too, which opens a tab without firing `click`."""
+    script = (await client.get("/static/app.js")).text
+    assert 'a[href^="/listings/"][href$="/open"]' in script
+    assert 'addEventListener("click", markOpened)' in script
+    assert 'addEventListener("auxclick", markOpened)' in script
+    assert 'classList.add("visited")' in script
+    assert '"visited-mark"' in script
 
 
 async def test_the_stylesheet_marks_the_open_tab(client):
