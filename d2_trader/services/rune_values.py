@@ -172,9 +172,10 @@ def offers_by_rune(
 
 
 def rank_asks(
-    rows: Iterable[tuple[str, Listing]], rates: Mapping[str, float], limit: int = CHEAPEST
+    rows: Iterable[tuple[str, Listing]], rates: Mapping[str, float], limit: int | None = CHEAPEST
 ) -> dict[str, RuneAsks]:
-    """Each rune's cheapest offers per rune, from asks and bids alike, bait left out.
+    """Each rune's cheapest offers per rune, from asks and bids alike, bait left out; all
+    of them when `limit` is None.
 
     A bait price ("Zod for 1 El") would top every list, so asks far from the rest of the
     rune's asks are dropped as the dashboard's lowest ask drops them, and counted.

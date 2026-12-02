@@ -16,6 +16,7 @@ from d2_trader.rune_model import RuneFit, Trade, fit_runes
 from d2_trader.services.catalog import get_or_create_market
 from d2_trader.services.goods_values import goods_item
 from d2_trader.services.holdings import save_holdings
+from d2_trader.services.offers import not_mine, open_offers, valuation_rates
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import set_manual_rate
 from d2_trader.services.rune_values import measured_markets, rune_item
@@ -33,13 +34,10 @@ from d2_trader.web.routes_market import (
     market_page,
     market_query,
     moved,
-    not_mine,
-    open_offers,
     page_ask,
     page_market,
     series,
     series_chart,
-    valuation_rates,
     value_groups,
 )
 
@@ -98,7 +96,7 @@ def test_a_market_is_spelled_as_the_pages_query():
 def test_a_bad_market_is_replaced_part_by_part():
     assert page_market() == MarketKey()
     assert page_market(mode="nonsense", ladder=False) == MarketKey(ladder=False)
-    assert page_market(platform="Xbox", version="lod") == MarketKey("Xbox", game_version="lod")
+    assert page_market(platform="xbox", version="lod") == MarketKey("xbox", game_version="lod")
 
 
 def test_the_picked_item_is_read_as_a_currency_key():
@@ -135,7 +133,12 @@ def test_a_rune_and_a_traded_good_each_have_a_series():
     assert (lo.name, lo.kind, lo.direct, lo.few) == ("Lo", "rune", 3, False)
     assert lo.today == runes.paths["lo"][-1]
     deep = series(DEEP, runes, goods)
-    assert (deep.name, deep.kind, deep.direct, deep.few) == ("Deep Worldstone Shard", "good", 5, False)
+    assert (deep.name, deep.kind, deep.direct, deep.few) == (
+        "Deep Worldstone Shard",
+        "good",
+        5,
+        False,
+    )
 
 
 def test_a_thinly_traded_good_says_so():

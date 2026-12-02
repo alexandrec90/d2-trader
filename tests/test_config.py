@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 from d2_trader.config import Settings, get_settings
 
 
@@ -32,6 +35,24 @@ def test_the_operators_terror_zones_are_watched_by_default():
     for zone in ("Chaos Sanctuary", "Worldstone Keep", "Travincal", "Durance of Hate"):
         assert zone in defaults.terror_zone_watch
     assert "Catacombs" in defaults.terror_zone_watch
+
+
+def test_the_operators_rune_deals_are_mal_and_up_at_ten_percent_by_default():
+    defaults = Settings(_env_file=None, database_url="x")
+    assert defaults.rune_deals_enabled is True
+    assert defaults.rune_deal_floor == "mal"
+    assert defaults.rune_deal_discount == 0.10
+
+
+def test_a_rune_deal_floor_is_read_as_a_rune_name():
+    assert (
+        Settings(_env_file=None, database_url="x", rune_deal_floor=" Ber ").rune_deal_floor == "ber"
+    )
+
+
+def test_a_rune_deal_floor_that_is_no_rune_fails_at_startup():
+    with pytest.raises(ValidationError, match="RUNE_DEAL_FLOOR"):
+        Settings(_env_file=None, database_url="x", rune_deal_floor="Mall")
 
 
 def test_the_templates_quoted_watch_list_reads_as_the_default(monkeypatch):

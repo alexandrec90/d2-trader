@@ -8,7 +8,7 @@ here, keeping their query, so a bookmark still lands on the same market.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -20,16 +20,15 @@ from d2_trader.currency import GOODS, GOODS_BY_FAMILY, MIN_RATE_SAMPLES, RUNES, 
 from d2_trader.deals import Deal, Estimate, UnreadableDeal, judge, parse_side
 from d2_trader.goods import GoodsFit
 from d2_trader.markets import GAME_VERSIONS, MODES, PLATFORMS, MarketKey
-from d2_trader.models import Listing, utcnow
+from d2_trader.models import utcnow
 from d2_trader.rune_model import RuneFit
 from d2_trader.seasons import Season
 from d2_trader.services.calendar import current_state
 from d2_trader.services.goods_values import fit_market_goods
 from d2_trader.services.holdings import load_holdings
-from d2_trader.services.rates import load_rates, manual_currencies
+from d2_trader.services.offers import open_offers, valuation_rates
 from d2_trader.services.rune_values import (
     HIGH_FROM,
-    active_asks,
     discounts,
     fit_market,
     measured_markets,
@@ -103,50 +102,6 @@ def page_ask(
     return PageAsk(item.strip().lower(), show_all, give, get)
 
 
-async def open_offers(
-    session: AsyncSession, market: MarketKey, settings: Settings, now: datetime
-) -> list[tuple[str, Listing]]:
-    """Every rune and good on offer, as of each one's own job: its latest run still saw it,
-    and it was posted or edited inside `listing_max_age_hours`."""
-    runes_since = now - timedelta(hours=settings.rates_poll_hours + 1)
-    goods_since = now - timedelta(hours=settings.goods_poll_hours + 1)
-    posted_since = now - timedelta(hours=settings.listing_max_age_hours)
-    runes = await active_asks(session, market, runes_since, posted_since=posted_since)
-    goods = await active_asks(session, market, goods_since, list(GOODS), posted_since)
-    return not_mine(runes + goods, settings.traderie_username)
-
-
-def not_mine(rows: list[tuple[str, Listing]], username: str) -> list[tuple[str, Listing]]:
-    """Leave out the operator's own offers: one cannot take a trade one posted.
-
-    Traderie usernames are matched without regard to case. A listing stored before its
-    poster was read has none, so it stays until the next collection names one.
-    """
-    own = username.strip().casefold()
-    if not own:
-        return rows
-    return [
-        (name, listing)
-        for name, listing in rows
-        if str((listing.attrs or {}).get("poster") or "").casefold() != own
-    ]
-
-
-async def valuation_rates(
-    session: AsyncSession, fit: RuneFit, goods: GoodsFit | None = None
-) -> dict[str, float]:
-    """Today's modelled values, over the runes' seeds; a rate pinned by hand still wins.
-
-    A good's seed is a guess and would rank a guess as a bargain, so one not measured
-    here has no value at all.
-    """
-    base = await load_rates(session, None)
-    pinned = {c: base[c] for c in await manual_currencies(session) if c in base}
-    seeds = {c: v for c, v in base.items() if c not in GOODS}
-    measured = goods.measured() if goods else {}
-    return {**seeds, **fit.today(), **measured, **pinned}
-
-
 @dataclass(frozen=True)
 class Series:
     """One rune's or currency's modelled value, day by day, and the trades behind it."""
@@ -177,11 +132,15 @@ def series(key: str, fit: RuneFit, goods: GoodsFit) -> Series | None:
         path = fit.paths.get(key)
         if not path or not fit.today().get("ber"):
             return None
-        return Series(key, key.title(), "rune", path, fit.observed.get(key, []), fit.direct.get(key, 0))
+        return Series(
+            key, key.title(), "rune", path, fit.observed.get(key, []), fit.direct.get(key, 0)
+        )
     path = goods.paths.get(key)
     if key not in GOODS or not path:
         return None
-    return Series(key, GOODS[key], "good", path, goods.observed.get(key, []), goods.direct.get(key, 0))
+    return Series(
+        key, GOODS[key], "good", path, goods.observed.get(key, []), goods.direct.get(key, 0)
+    )
 
 
 @dataclass(frozen=True)

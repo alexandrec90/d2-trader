@@ -2,7 +2,10 @@
 
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from d2_trader.currency import RUNES
 
 
 class Settings(BaseSettings):
@@ -61,8 +64,24 @@ class Settings(BaseSettings):
     # (2026-11-30): the zones worth dropping everything for.
     terror_zone_watch: str = "Chaos Sanctuary,Worldstone Keep,Travincal,Durance of Hate,Catacombs"
 
+    # Rune deals, the operator's ask (2026-12-01): after each rates run, a notification for
+    # every open offer of `rune_deal_floor` or higher at least `rune_deal_discount` under
+    # the model's estimate, once per offer. Bait prices never count (README, "Notifications").
+    rune_deals_enabled: bool = True
+    rune_deal_floor: str = "mal"
+    rune_deal_discount: float = 0.10
+
     discord_webhook_url: str | None = None
     ntfy_url: str | None = None
+
+    @field_validator("rune_deal_floor")
+    @classmethod
+    def _a_rune(cls, value: str) -> str:
+        """A typo fails at startup, not silently at every rates run."""
+        rune = value.strip().lower()
+        if rune not in RUNES:
+            raise ValueError(f"RUNE_DEAL_FLOOR must be a rune name, such as mal; got {value!r}")
+        return rune
 
 
 @lru_cache
