@@ -40,6 +40,10 @@ def test_names_are_written_as_the_game_writes_them():
     assert display_name("ber") == "Ber"
 
 
+def test_forum_gold_is_written_fg_not_capitalised():
+    assert display_name("fg") == "fg"
+
+
 def test_a_rune_sold_for_a_good_prices_the_good():
     assert reading(sale("ist", [[[DEEP, 20.0]]]), VALUES) == (DEEP, 0.05)
 
