@@ -22,8 +22,10 @@ from d2_trader.services.rune_values import (
     bid_offers,
     discounts,
     fit_market,
+    lot_size,
     model_floor,
     offers_by_rune,
+    priced_each,
     rank_asks,
     report,
     rune_item,
@@ -296,6 +298,61 @@ def test_a_buyer_paying_a_high_rune_for_less_is_a_discount():
 def test_a_lot_is_received_whole():
     """2 Lo for 8 Ist."""
     assert cut([("Lo", ask([[["ist", 8.0]]], quantity=2))]) == [([("lo", 2.0)], [("ist", 8.0)])]
+
+
+# --- a lot priced for each one --------------------------------------------------------
+
+# Observed on Traderie: 2 Gul for Ist + Mal, meaning Ist + Mal for each Gul.
+EACH_RATES = {**RATES, "ist": 1.0, "mal": 0.42, "gul": 1.0}
+GUL_PAIR = ("Gul", ask([[["ist", 1.0], ["mal", 1.0]]], quantity=2))
+
+
+def test_a_deep_cut_on_the_lot_that_is_a_fair_price_each_is_read_as_each():
+    """Ist + Mal for the pair is 29% off; for each Gul it is 42% over."""
+    assert priced_each("gul", GUL_PAIR[1], EACH_RATES)
+    assert lot_size("gul", GUL_PAIR[1], EACH_RATES) == 1
+
+
+@pytest.mark.parametrize(
+    ("listing", "why"),
+    [
+        (ask([[["ist", 8.5]]], quantity=2), "15% off the lot is believable"),
+        (ask([[["ist", 9.0]]], quantity=3), "40% off the lot, but 80% over for one"),
+        (ask([[["ist", 3.0]]]), "one Lo: nothing to read two ways"),
+        (bid([[["ist", 3.0]]], quantity=4), "a bid read per unit hides no discount"),
+        (ask([[["mystery charm", 1.0]]], quantity=2), "nothing values the price"),
+    ],
+)
+def test_otherwise_the_price_is_the_lots(listing, why):
+    assert not priced_each("lo", listing, RATES), why
+    assert lot_size("lo", listing, RATES) == max(listing.quantity, 1)
+
+
+def test_a_rune_with_no_value_is_priced_for_the_lot():
+    assert not priced_each("mystery", ask([[["ist", 1.0]]], quantity=2), RATES)
+
+
+def test_an_ask_read_as_each_is_valued_and_marked_each():
+    [offer] = offers_by_rune([GUL_PAIR], EACH_RATES)["gul"]
+    assert offer.value == pytest.approx(1.42)
+    assert offer.each
+
+
+def test_an_ask_priced_for_the_lot_is_not_marked_each():
+    [offer] = offers_by_rune([("Lo", ask([[["ist", 8.5]]], quantity=2))], RATES)["lo"]
+    assert offer.value == pytest.approx(4.25)
+    assert not offer.each
+
+
+def test_an_ask_read_as_each_is_no_discount_when_one_costs_more():
+    assert discounts([GUL_PAIR], EACH_RATES) == []
+
+
+def test_an_ask_read_as_each_is_a_discount_on_one():
+    """4 Lo for 3 Ist would be 85% off; 3 Ist for one Lo is still 40% off."""
+    [offer] = discounts([("Lo", ask([[["ist", 3.0]]], quantity=4))], RATES)
+    assert (offer.get, offer.pay) == ([("lo", 1.0)], [("ist", 3.0)])
+    assert offer.ratio == pytest.approx(0.6)
 
 
 def test_mal_is_the_lowest_rune_that_counts():
