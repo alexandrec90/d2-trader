@@ -4,10 +4,39 @@ from types import SimpleNamespace
 from sqlalchemy import text
 from starlette.requests import Request
 
+from d2_trader.models import Listing
 from d2_trader.seasons import Phase
-from d2_trader.web.pages import PHASE_LABELS, get_session, humanize_delta, render, static_url
+from d2_trader.services.rune_values import Ask
+from d2_trader.web.pages import (
+    PHASE_LABELS,
+    get_session,
+    humanize_delta,
+    render,
+    static_url,
+    templates,
+)
 
 NOW = datetime(2026, 11, 6, tzinfo=UTC)
+
+
+def offer_price(ask) -> str:
+    template = templates.env.from_string(
+        '{% import "_macros.html" as ui %}{{ ui.offer_price(ask) }}'
+    )
+    return template.render(ask=ask)
+
+
+def test_an_ask_read_as_each_says_so_and_how_many_are_listed():
+    listing = Listing(kind="ask", alternatives=[[["ist", 1.0], ["mal", 1.0]]], quantity=2)
+    shown = offer_price(Ask(listing, 1.42, each=True))
+    assert "each, read as per unit" in shown and "2 listed" in shown
+    assert "for 2" not in shown
+
+
+def test_an_ask_priced_for_the_lot_says_how_many_it_buys():
+    listing = Listing(kind="ask", alternatives=[[["ist", 8.0]]], quantity=2)
+    shown = offer_price(Ask(listing, 4.0))
+    assert "for 2" in shown and "each" not in shown
 
 
 def test_a_static_url_changes_when_its_file_does(tmp_path):

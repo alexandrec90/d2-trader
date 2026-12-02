@@ -120,6 +120,37 @@ class Ask:
     value: float  # Ist per rune, at today's rune values.
     wanted: str | None = None  # For a bid, the rune its poster wants...
     offered: Alternative | None = None  # ...and what they pay, this rune included.
+    each: bool = False  # An ask of several read as its price for each one: `priced_each`.
+
+
+# "2 Gul for Ist + Mal" may mean the pair or each Gul. The lot reading is taken unless it
+# is a discount deeper than LOT_DOUBT and the price for each one would be no further over
+# the value than EACH_CEILING: an ask a little over the value is common, a deep cut rare.
+LOT_DOUBT = 0.2
+EACH_CEILING = 1.5
+
+
+def priced_each(item: str, listing: Listing, rates: Mapping[str, float]) -> bool:
+    """Whether an ask of several means its price for each one rather than for the lot.
+
+    Some posters list how many they have and the price of one: "2 Gul for Ist + Mal" then
+    reads as a 29% discount on the pair when it is Ist + Mal a Gul, over the value. The lot
+    reading stands unless its cheapest alternative is more than `LOT_DOUBT` under the
+    lot's value and the same price for one is at most `EACH_CEILING` times one's value.
+    Only asks: a bid read per unit pays more, never less, so it hides no false discount.
+    """
+    unit = rates.get(item)
+    if listing.kind != "ask" or listing.quantity <= 1 or not unit:
+        return False
+    price = unit_value(listing.alternatives, rates, "ask")
+    if not price:
+        return False
+    return price < (1 - LOT_DOUBT) * unit * listing.quantity and price <= EACH_CEILING * unit
+
+
+def lot_size(item: str, listing: Listing, rates: Mapping[str, float]) -> int:
+    """How many of `item` a listing's price buys: one when `priced_each`, else the lot."""
+    return 1 if priced_each(item, listing, rates) else max(listing.quantity, 1)
 
 
 @dataclass(frozen=True)
@@ -161,7 +192,8 @@ def offers_by_rune(
 ) -> dict[str, list[Ask]]:
     """Every way to get each rune, from asks and bids alike, valued in Ist per rune.
 
-    A seller takes whichever alternative is offered, so an ask is worth its cheapest.
+    A seller takes whichever alternative is offered, so an ask is worth its cheapest. An
+    ask of several is priced for the lot unless `priced_each` says otherwise.
     """
     by_rune: dict[str, list[Ask]] = {}
     for name, listing in rows:
@@ -169,9 +201,12 @@ def offers_by_rune(
             for rune, offer in bid_offers(normalize_currency(name), listing, rates):
                 by_rune.setdefault(rune, []).append(offer)
             continue
-        value = unit_value(listing.alternatives, rates, "ask", listing.quantity)
+        rune = normalize_currency(name)
+        each = priced_each(rune, listing, rates)
+        lot = 1 if each else listing.quantity
+        value = unit_value(listing.alternatives, rates, "ask", lot)
         if value is not None and value > 0:
-            by_rune.setdefault(normalize_currency(name), []).append(Ask(listing, value))
+            by_rune.setdefault(rune, []).append(Ask(listing, value, each=each))
     return by_rune
 
 
@@ -223,9 +258,12 @@ def bait_floors(
     return floors
 
 
-def _sides(rune: str, listing: Listing) -> Iterable[tuple[Alternative, Alternative]]:
-    """Each (get, pay) a listing allows: an ask sells its rune, a bid pays to get it."""
-    lot: Alternative = [(rune, float(max(listing.quantity, 1)))]
+def _sides(
+    rune: str, listing: Listing, rates: Mapping[str, float]
+) -> Iterable[tuple[Alternative, Alternative]]:
+    """Each (get, pay) a listing allows: an ask sells its rune, a bid pays to get it. An
+    ask `priced_each` sells one at its price."""
+    lot: Alternative = [(rune, float(lot_size(rune, listing, rates)))]
     for alternative in listing.alternatives:
         other = [(normalize_currency(str(c)), float(q)) for c, q in alternative]
         yield (lot, other) if listing.kind == "ask" else (other, lot)
@@ -295,7 +333,7 @@ def discounts(
     for name, listing in rows:
         if listing.kind not in ("ask", "bid"):
             continue
-        for get, pay in _sides(normalize_currency(name), listing):
+        for get, pay in _sides(normalize_currency(name), listing, rates):
             offer = _discount(listing, get, pay, terms)
             if offer is not None:
                 found.append(offer)

@@ -27,8 +27,9 @@
 </section>
 {% endmacro %}
 
-{% macro listing_price(listing) -%}
-{% for alternative in listing.alternatives %}{% if not loop.first %} <span class="muted">or</span> {% endif %}{% for lot in alternative %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %}{% endfor %}{% if listing.quantity > 1 %} <span class="muted">for {{ listing.quantity }}</span>{% endif %}
+{# `each`: the price is read as each one's, not the lot's (`priced_each`). #}
+{% macro listing_price(listing, each=False) -%}
+{% for alternative in listing.alternatives %}{% if not loop.first %} <span class="muted">or</span> {% endif %}{% for lot in alternative %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %}{% endfor %}{% if listing.quantity > 1 %} <span class="muted">{% if each %}each, read as per unit · {{ listing.quantity }} listed{% else %}for {{ listing.quantity }}{% endif %}</span>{% endif %}
 {%- endmacro %}
 
 {% macro lots(alternative) -%}
@@ -36,7 +37,7 @@
 {%- endmacro %}
 
 {% macro offer_price(ask) -%}
-{% if ask.wanted %}{{ ask.listing.quantity }} {{ currency_name(ask.wanted) }} for {% for lot in ask.offered %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %} <span class="muted">(they want)</span>{% else %}{{ listing_price(ask.listing) }}{% endif %}
+{% if ask.wanted %}{{ ask.listing.quantity }} {{ currency_name(ask.wanted) }} for {% for lot in ask.offered %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %} <span class="muted">(they want)</span>{% else %}{{ listing_price(ask.listing, ask.each) }}{% endif %}
 {%- endmacro %}
 
 {# A link to a listing's own page, through the dashboard so the visit is remembered, and
