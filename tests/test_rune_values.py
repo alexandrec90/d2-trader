@@ -408,7 +408,19 @@ def test_a_rune_the_rates_lack_is_left_out():
 
 
 def test_high_runes_run_from_mal_to_zod():
-    assert HIGH_RUNES == {"mal", "ist", "gul", "vex", "ohm", "lo", "sur", "ber", "jah", "cham", "zod"}
+    assert HIGH_RUNES == {
+        "mal",
+        "ist",
+        "gul",
+        "vex",
+        "ohm",
+        "lo",
+        "sur",
+        "ber",
+        "jah",
+        "cham",
+        "zod",
+    }
 
 
 async def test_an_open_bid_is_active(session):
