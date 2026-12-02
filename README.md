@@ -252,6 +252,14 @@ the Market page values it: asks and bids alike, your own left out, bait never co
 offer is announced once, and again only if its poster edits it. Ladder deals pause
 between seasons. `RUNE_DEALS_ENABLED=false` turns them off.
 
+**Watch deals** need no rule. After each price run, every open Traderie ask on a watched
+item at least 10% under its "Estimated price" (`WATCH_DEAL_DISCOUNT`) sends one
+notification, linking to the offer. The estimate is fitted from sales, so an item with no
+sales this season has none and sends nothing. Bait is judged against the item's asks and
+sales together, your own offers are left out, and an offer is announced once, again only
+if edited, however many watchlists hold the item. Ladder deals pause between seasons.
+`WATCH_DEALS_ENABLED=false` turns them off.
+
 The dashboard has no login and binds to loopback only. Keep it that way.
 
 In VS Code, `Ctrl+Shift+B` runs the default build task and the task quick-pick
