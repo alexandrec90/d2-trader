@@ -6,10 +6,21 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from conftest import NOW
+from d2_trader.currency import SEED_RATES
+from d2_trader.forum_gold import Valuation
 from d2_trader.models import Listing, Notification, Watchlist
-from d2_trader.services.calendar import ensure_seed_seasons
-from d2_trader.services.pricing import store_listings
-from d2_trader.services.watch import WatchDeal, add_watch, evaluate_all, watch_deals
+from d2_trader.services.calendar import current_state, ensure_seed_seasons
+from d2_trader.services.pricing import store_listings, valued
+from d2_trader.services.watch import (
+    WatchDeal,
+    add_watch,
+    deal_message,
+    enabled_watches,
+    evaluate_all,
+    send_watch_deals,
+    view_for,
+    watch_deals,
+)
 
 POSTED = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 GAP = datetime(2026, 11, 11, tzinfo=UTC)
@@ -51,6 +62,12 @@ def test_a_bait_ask_far_under_the_sales_is_never_a_deal():
 def test_the_cheapest_deal_comes_first():
     deals = watch_deals([offer(8.5, 1), offer(7.5, 2), offer(12.0, 3)], [], 10.0, 0.10)
     assert ids(deals) == [2, 1]
+
+
+def test_valued_leaves_out_a_listing_nothing_can_value():
+    known = Listing(kind="ask", alternatives=[[["ist", 2.0]]], quantity=1, observed_at=NOW)
+    unknown = Listing(kind="ask", alternatives=[[["mystery", 2.0]]], quantity=1, observed_at=NOW)
+    assert valued([known, unknown], Valuation(dict(SEED_RATES))) == [(known, 2.0)]
 
 
 def test_a_deal_reads_its_discount_and_has_one_key_until_edited():
@@ -107,9 +124,7 @@ async def test_an_ask_near_the_estimate_is_quiet(session, settings, watch, item,
     assert await evaluate_all(session, settings, NOW) == 0
 
 
-async def test_an_ask_with_no_page_links_to_the_watch(
-    session, settings, watch, item, make_listing
-):
+async def test_an_ask_with_no_page_links_to_the_watch(session, settings, watch, item, make_listing):
     await priced(session, item, make_listing)
     await asking(session, item, make_listing, 4)
     await evaluate_all(session, settings, NOW)
@@ -146,3 +161,42 @@ async def test_ladder_deals_stay_quiet_between_seasons(
     await priced(session, item, make_listing, before)
     await asking(session, item, make_listing, 4, at=before)
     assert await evaluate_all(session, settings, GAP) == 0
+
+
+async def test_deal_message_names_the_discount_and_links_through_the_dashboard(session, watch):
+    [loaded] = await enabled_watches(session)
+    paged = Listing(id=7, url="https://traderie.example/l/7", observed_at=POSTED)
+    message = deal_message(loaded, WatchDeal(paged, 4.0, 5.0), dict(SEED_RATES))
+    assert message.kind == "watch_deal"
+    assert message.dedupe_key == "watch-deal:7:20261201T0930"
+    assert message.title == f"{loaded.item.name} 20% under estimate"
+    assert message.url == "/listings/7/open"
+    unpaged = Listing(id=8, url=None, observed_at=POSTED)
+    assert deal_message(loaded, WatchDeal(unpaged, 4.0, 5.0), {}).url == f"/watch/{watch.id}"
+
+
+async def _view(session, settings, at=NOW):
+    [loaded] = await enabled_watches(session)
+    state, _ = await current_state(session, at)
+    view, valuation = await view_for(session, loaded, state, at, settings)
+    return loaded, view, valuation.rates
+
+
+async def test_send_watch_deals_sends_each_new_deal_once(
+    session, settings, watch, item, make_listing
+):
+    await priced(session, item, make_listing)
+    await asking(session, item, make_listing, 4)
+    loaded, view, rates = await _view(session, settings)
+    assert await send_watch_deals(session, settings, loaded, view, rates) == 1
+    assert await send_watch_deals(session, settings, loaded, view, rates) == 0
+
+
+async def test_send_watch_deals_switched_off_sends_nothing(
+    session, settings, watch, item, make_listing
+):
+    await priced(session, item, make_listing)
+    await asking(session, item, make_listing, 4)
+    loaded, view, rates = await _view(session, settings)
+    off = settings.model_copy(update={"watch_deals_enabled": False})
+    assert await send_watch_deals(session, off, loaded, view, rates) == 0
