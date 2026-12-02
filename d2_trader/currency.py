@@ -112,7 +112,12 @@ def normalize_currency(name: str) -> str:
 
 
 def display_name(currency: str) -> str:
-    """How a currency is written: 'Key of Terror', "Worusk's End", 'Ber'."""
+    """How a currency is written: 'Key of Terror', "Worusk's End", 'Ber', and 'fg'.
+
+    Forum gold is written 'fg' everywhere a person types or reads it, never 'Fg'.
+    """
+    if currency == "fg":
+        return "fg"
     return GOODS.get(currency) or string.capwords(currency)
 
 
