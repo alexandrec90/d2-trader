@@ -34,6 +34,7 @@ from d2_trader.web.routes_market import (
     market_page,
     market_query,
     moved,
+    offers_context,
     page_ask,
     page_market,
     series,
@@ -274,6 +275,30 @@ async def test_an_offer_posted_beyond_the_max_age_is_not_open(session, settings,
     await store_listings(session, deep.id, [stale, fresh], now)
     found = await open_offers(session, MarketKey(), settings, now)
     assert [row.external_id for _, row in found] == ["new-ask"]
+
+
+async def test_an_empty_market_has_values_to_list_but_nothing_to_take(session, settings):
+    context = await offers_context(session, MarketKey(), settings, PageAsk(), utcnow())
+    assert [g.title for g in context["groups"]] == ["Runes", *GOODS_BY_FAMILY]
+    assert (context["chosen"], context["chart"], context["deal"], context["deal_error"]) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    assert (context["discounts"], context["asks"], context["held"]) == ([], {}, {})
+
+
+async def test_the_context_judges_the_typed_deal_and_lists_the_picked_items_offers(
+    session, settings, make_listing
+):
+    now = utcnow()
+    await store_market(session, make_listing, now)
+    ask = PageAsk(item=DEEP, give="2 nonsense", get="1 ist")
+    context = await offers_context(session, MarketKey(), settings, ask, now)
+    assert context["chosen"] is not None and context["chosen"].key == DEEP
+    assert context["deal"] is None and context["deal_error"]
+    assert DEEP in context["asks"]
 
 
 # --- the page --------------------------------------------------------------------------
