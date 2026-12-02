@@ -4,7 +4,7 @@ Every range, chart and alert is computed from raw listings at read time, using c
 rates, so correcting a rate or a season date corrects all of history with it.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import ClassVar
 
 from sqlalchemy import (
@@ -144,6 +144,26 @@ class CurrencyRate(Base):
     source: Mapped[str] = mapped_column(String(20))
     samples: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class ValueSnapshot(Base):
+    """A market's rune and goods values as the rates job last fitted them from `listings`.
+
+    A cache, not a second source: `services/snapshots.py` says when it may be read.
+    """
+
+    __tablename__ = "value_snapshots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    market_id: Mapped[int] = mapped_column(
+        ForeignKey("markets.id", ondelete="CASCADE"), unique=True
+    )
+    # The season inputs the fit drew on: the oldest day it read, and the reset days.
+    floor: Mapped[date] = mapped_column()
+    breaks: Mapped[list] = mapped_column(JSON)
+    runes: Mapped[dict] = mapped_column(JSON)
+    goods: Mapped[dict] = mapped_column(JSON)
+    fitted_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class Holding(Base):

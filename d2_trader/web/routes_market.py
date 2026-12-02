@@ -24,16 +24,10 @@ from d2_trader.models import utcnow
 from d2_trader.rune_model import RuneFit
 from d2_trader.seasons import Season
 from d2_trader.services.calendar import current_state
-from d2_trader.services.goods_values import fit_market_goods
 from d2_trader.services.holdings import load_holdings
 from d2_trader.services.offers import open_offers, valuation_rates
-from d2_trader.services.rune_values import (
-    HIGH_FROM,
-    discounts,
-    fit_market,
-    measured_markets,
-    rank_asks,
-)
+from d2_trader.services.rune_values import HIGH_FROM, discounts, measured_markets, rank_asks
+from d2_trader.services.snapshots import market_values
 from d2_trader.services.visits import visited_urls
 from d2_trader.sources.traderie import RUNE_ITEM_IDS
 from d2_trader.trend import PathPoint
@@ -207,8 +201,7 @@ async def offers_context(
 ) -> dict[str, object]:
     """Values, the chosen item's chart and offers, the affordable discounts, the deal."""
     _, seasons = await current_state(session, now)
-    fit = await fit_market(session, market, seasons, now)
-    goods = await fit_market_goods(session, market, fit, seasons, now)
+    fit, goods = await market_values(session, market, seasons, now)
     rates = await valuation_rates(session, fit, goods)
     rows = await open_offers(session, market, settings, now)
     asks = rank_asks(rows, rates)

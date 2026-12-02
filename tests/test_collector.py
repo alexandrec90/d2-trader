@@ -26,7 +26,10 @@ from d2_trader.services.collector import (
 )
 from d2_trader.services.pricing import store_listings
 from d2_trader.sources.types import ParsedListing
+from d2_trader.services.goods_values import fit_market_goods
 from d2_trader.services.rates import load_rates, rate_rows
+from d2_trader.services.rune_values import fit_market
+from d2_trader.services.snapshots import goods_fit_to_json, load_snapshot
 from d2_trader.services.watch import add_watch, enabled_watches
 from d2_trader.sources.diablo2io import CATEGORIES
 from d2_trader.sources.http import SourceBlocked
@@ -197,6 +200,18 @@ async def test_rates_are_measured_per_watched_market(session, settings, watch):
     await collector.refresh_rates(session, settings, NOW, sales)
     assert (await load_rates(session, watch.market_id))["jah"] == pytest.approx(40, rel=0.05)
     assert await rate_rows(session)
+
+
+async def test_the_rates_job_keeps_its_fits_for_the_market_page(session, settings, watch):
+    settings.traderie_enabled = True
+    sales = rune_sales({"jah": [sold_for_ist(n, 40) for n in range(6)]})
+    await collector.refresh_rates(session, settings, NOW, sales)
+    seasons = await load_seasons(session)
+    runes, goods = await load_snapshot(session, MarketKey(), seasons, NOW)
+    assert runes == await fit_market(session, MarketKey(), seasons, NOW)
+    assert runes.today()["jah"] == pytest.approx(40, rel=0.05)
+    live = await fit_market_goods(session, MarketKey(), runes, seasons, NOW)
+    assert goods_fit_to_json(goods) == goods_fit_to_json(live)  # A path comes back a list.
 
 
 async def test_rune_sales_are_kept_under_the_rune(session, settings, watch):

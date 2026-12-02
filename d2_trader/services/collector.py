@@ -22,6 +22,7 @@ from d2_trader.services.offers import send_rune_deals, valuation_rates
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import store_derived_rates
 from d2_trader.services.rune_values import fit_market, rune_item
+from d2_trader.services.snapshots import save_snapshot
 from d2_trader.services.watch import enabled_watches
 from d2_trader.sources import blizzard, d2runewizard, diablo2io, traderie
 from d2_trader.sources.http import Pace, PoliteClient, RobotsDenied, SourceBlocked
@@ -176,7 +177,8 @@ async def refresh_rates(
     """Collect rune trades, asks and bids, then re-fit every rune's value from all the trades.
 
     Goods are then re-valued against those runes, from what the goods job last collected
-    and the rune sales just stored. See `rune_model.py` and `goods.py` for how.
+    and the rune sales just stored. See `rune_model.py` and `goods.py` for how. Both fits
+    are kept for the Market page (`snapshots.py`).
     """
     if not settings.traderie_enabled:
         raise SourceDisabled("off: rates come from Traderie trades (see README)")
@@ -191,6 +193,7 @@ async def refresh_rates(
             stored += await store_derived_rates(session, market_id, fit.today(), fit.direct)
             goods = await fit_market_goods(session, market, fit, seasons, now)
             stored += await store_derived_rates(session, market_id, goods.today(), goods.direct)
+            await save_snapshot(session, market_id, market.ladder, seasons, now, fit, goods)
             rates = await valuation_rates(session, fit, goods)
             await send_rune_deals(session, settings, market, rates, state, now)
     return stored
