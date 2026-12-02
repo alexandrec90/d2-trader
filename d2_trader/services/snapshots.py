@@ -55,7 +55,9 @@ def paths_from_json(data: Mapping[str, list[list]]) -> dict[str, list[PathPoint]
 
 
 def observed_to_json(observed: Observed) -> dict[str, list[list]]:
-    return {key: [[day.isoformat(), value] for day, value in rows] for key, rows in observed.items()}
+    return {
+        key: [[day.isoformat(), value] for day, value in rows] for key, rows in observed.items()
+    }
 
 
 def observed_from_json(data: Mapping[str, list[list]]) -> dict[str, list[tuple[date, float]]]:
