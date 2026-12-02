@@ -34,6 +34,7 @@ from d2_trader.web.routes_market import (
     market_page,
     market_query,
     moved,
+    offers_context,
     page_ask,
     page_market,
     series,
@@ -211,6 +212,14 @@ async def test_a_pinned_good_keeps_the_pin_with_no_interval(session):
 async def test_with_no_trades_nothing_is_estimated(session):
     runes, goods = RuneFit({}, {}, 0), GoodsFit()
     assert estimates(runes, goods, await valuation_rates(session, runes, goods)) == {}
+
+
+async def test_an_empty_market_has_no_offers_and_cannot_judge_a_deal(session, settings):
+    ask = PageAsk(item="ber", give="1 ber", get="12 ist")
+    found = await offers_context(session, MarketKey(), settings, ask, utcnow())
+    assert found["asks"] == {} and found["discounts"] == []
+    assert found["ber"] is None and found["chart"] is None
+    assert found["deal"] is None and found["deal_error"]
 
 
 def test_a_deal_is_checked_only_once_typed():

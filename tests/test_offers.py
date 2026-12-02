@@ -4,11 +4,22 @@ from datetime import UTC, datetime
 
 import pytest
 
+from sqlalchemy import select
+
+from d2_trader.currency import SEED_RATES
 from d2_trader.markets import MarketKey
-from d2_trader.models import Listing
+from d2_trader.models import Listing, Notification
 from d2_trader.seasons import Phase, SeasonState
-from d2_trader.services.offers import RuneDeal, deals_paused, rune_deals, runes_from
-from d2_trader.services.rune_values import Ask, RuneAsks
+from d2_trader.services.offers import (
+    RuneDeal,
+    deals_paused,
+    rune_deals,
+    runes_from,
+    send_rune_deals,
+)
+from d2_trader.services.pricing import store_listings
+from d2_trader.services.rune_values import Ask, RuneAsks, rune_item
+from conftest import NOW
 
 POSTED = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 ESTIMATES = {"mal": 0.67, "ist": 1.0, "ber": 12.5, "jah": 17.0, "pul": 0.33}
@@ -94,3 +105,40 @@ def test_ladder_deals_pause_between_seasons_and_non_ladder_ones_do_not():
     assert deals_paused(off, ladder=True)
     assert not deals_paused(off, ladder=False)
     assert not deals_paused(SeasonState(Phase.MID), ladder=True)
+
+
+# --- sending -------------------------------------------------------------------------
+
+MID = SeasonState(Phase.MID)
+
+
+async def store_ber_asks(session, make_listing):
+    """Ber asked at its 12.5 Ist seed three times, and once 12% under it."""
+    ber = await rune_item(session, "ber")
+    prices = (12.5, 12.5, 12.5, 11.0)
+    asks = [make_listing(f"a{n}", p, kind="ask", quantity=1) for n, p in enumerate(prices)]
+    await store_listings(session, ber.id, asks, NOW)
+
+
+async def test_a_deal_against_a_seed_is_sent_once(session, settings, make_listing):
+    """A rune the model has not fitted yet is still valued, as the Market page values it."""
+    await store_ber_asks(session, make_listing)
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 1
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
+    [row] = (await session.execute(select(Notification))).scalars()
+    assert row.title == "Ber 12% under estimate"
+
+
+async def test_a_deal_is_measured_against_the_rates_it_is_given(session, settings, make_listing):
+    """A pinned rate wins over the model on the page, so it does in the alert too."""
+    await store_ber_asks(session, make_listing)
+    pinned = {**SEED_RATES, "ber": 11.5}
+    assert await send_rune_deals(session, settings, MarketKey(), pinned, MID, NOW) == 0
+
+
+async def test_no_deal_is_sent_when_switched_off_or_paused(session, settings, make_listing):
+    await store_ber_asks(session, make_listing)
+    off = settings.model_copy(update={"rune_deals_enabled": False})
+    assert await send_rune_deals(session, off, MarketKey(), SEED_RATES, MID, NOW) == 0
+    between = SeasonState(Phase.OFFSEASON)
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, between, NOW) == 0

@@ -18,7 +18,7 @@ from d2_trader.services.catalog import get_or_create_market, market_key, upsert_
 from d2_trader.services.fg_rates import fg_markets
 from d2_trader.services.goods_values import fit_market_goods, goods_item
 from d2_trader.services.notify import Message, deliver
-from d2_trader.services.offers import send_rune_deals
+from d2_trader.services.offers import send_rune_deals, valuation_rates
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import store_derived_rates
 from d2_trader.services.rune_values import fit_market, rune_item
@@ -191,7 +191,8 @@ async def refresh_rates(
             stored += await store_derived_rates(session, market_id, fit.today(), fit.direct)
             goods = await fit_market_goods(session, market, fit, seasons, now)
             stored += await store_derived_rates(session, market_id, goods.today(), goods.direct)
-            await send_rune_deals(session, settings, market, fit, goods, state, now)
+            rates = await valuation_rates(session, fit, goods)
+            await send_rune_deals(session, settings, market, rates, state, now)
     return stored
 
 
