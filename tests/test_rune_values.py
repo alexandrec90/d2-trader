@@ -12,13 +12,15 @@ from d2_trader.seasons import Season
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rune_values import (
     CHEAPEST,
+    HIGH_RUNES,
     HISTORY_DAYS,
     Ask,
+    Discount,
     RuneAsks,
-    TradeUp,
     active_asks,
     bait_floors,
     bid_offers,
+    discounts,
     fit_market,
     model_floor,
     offers_by_rune,
@@ -27,7 +29,6 @@ from d2_trader.services.rune_values import (
     rune_item,
     rune_trades,
     sold_rows,
-    trade_ups,
 )
 from d2_trader.sources.types import ParsedListing
 
@@ -151,7 +152,7 @@ RATES = {**SEED_RATES, "lo": 5.0, "ohm": 3.0, "ber": 14.0}
 
 
 def ask(alternatives, quantity=1, seen=NOW):
-    # `kind` has no default: a stored row always names it, and `trade_ups` reads it.
+    # `kind` has no default: a stored row always names it, and `discounts` reads it.
     return Listing(kind="ask", alternatives=alternatives, quantity=quantity, last_seen_at=seen)
 
 
@@ -272,141 +273,142 @@ def test_offers_by_rune_keeps_every_offer_rank_asks_ranks():
     assert sorted(a.value for a in found["lo"]) == [4.0, 4.5]
 
 
-# --- trading up -------------------------------------------------------------------
+# --- discounts on Mal and above -----------------------------------------------------
 
 
-def up(rows, have=None, **kwargs):
-    return [(t.get, t.pay) for t in trade_ups(rows, RATES, have, **kwargs)]
+def cut(rows, have=None, **kwargs):
+    return [(d.get, d.pay) for d in discounts(rows, RATES, have, **kwargs)]
 
 
-def test_a_seller_asking_lower_runes_is_a_trade_up():
-    """Ist for 3 Pul: 0.99 Ist paid for 1 Ist."""
-    [offer] = trade_ups([("Ist", ask([[["pul", 3.0]]]))], RATES)
-    assert isinstance(offer, TradeUp)
-    assert (offer.get, offer.pay) == ([("ist", 1.0)], [("pul", 3.0)])
-    assert offer.ratio == pytest.approx(0.99)
+def test_a_seller_asking_under_the_estimate_is_a_discount():
+    """Lo for 4 Ist: 4 Ist paid for a Lo worth 5."""
+    [offer] = discounts([("Lo", ask([[["ist", 4.0]]]))], RATES)
+    assert isinstance(offer, Discount)
+    assert (offer.rune, offer.get, offer.pay) == ("lo", [("lo", 1.0)], [("ist", 4.0)])
+    assert offer.ratio == pytest.approx(0.8)
 
 
-def test_a_buyer_paying_a_higher_rune_for_lower_ones_is_a_trade_up():
-    """Wants 3 Pul, pays an Ist."""
-    assert up([("Pul", bid([[["ist", 1.0]]], quantity=3))]) == [([("ist", 1.0)], [("pul", 3.0)])]
+def test_a_buyer_paying_a_high_rune_for_less_is_a_discount():
+    """Wants 4 Ist, pays a Lo."""
+    assert cut([("Ist", bid([[["lo", 1.0]]], quantity=4))]) == [([("lo", 1.0)], [("ist", 4.0)])]
 
 
 def test_a_lot_is_received_whole():
-    """2 Ist for 6 Pul."""
-    assert up([("Ist", ask([[["pul", 6.0]]], quantity=2))]) == [([("ist", 2.0)], [("pul", 6.0)])]
+    """2 Lo for 8 Ist."""
+    assert cut([("Lo", ask([[["ist", 8.0]]], quantity=2))]) == [([("lo", 2.0)], [("ist", 8.0)])]
 
 
-def test_paying_more_than_the_fair_margin_is_left_out():
-    """Ist for 4 Pul is 1.32 Ist for 1 Ist: a third over."""
-    rows = [("Ist", ask([[["pul", 4.0]]]))]
-    assert up(rows) == []
-    assert up(rows, margin=0.5) == [([("ist", 1.0)], [("pul", 4.0)])]
+def test_mal_is_the_lowest_rune_that_counts():
+    """Mal for 2 Pul is 0.66 for 0.67, Um for 1 Pul 0.33 for 0.5: only Mal is high enough."""
+    rows = [("Mal", ask([[["pul", 2.0]]])), ("Um", ask([[["pul", 1.0]]]))]
+    assert cut(rows) == [([("mal", 1.0)], [("pul", 2.0)])]
 
 
 @pytest.mark.parametrize(
     "rows",
     [
-        [("Ist", ask([[["gul", 1.0]]]))],  # Down: Gul is worth more than Ist.
-        [("Ist", ask([[["ist", 1.0]]]))],  # Sideways.
-        [("Ist", ask([[["pul", 1.0], ["gul", 1.0]]]))],  # Pays with a higher rune.
-        [("Ist", ask([[["perfect amethyst", 40.0]]]))],  # No rune paid.
-        [("Pul", bid([[["perfect amethyst", 40.0]]], quantity=3))],  # No rune got.
-        [("Ist", ask([[["pul", 2.0], ["deep worldstone shard", 5.0]]]))],  # Unmeasured.
-        [("Pul", bid([[["ist", 1.0], ["mystery charm", 1.0]]], quantity=3))],
-        [("Pul", bid([[["lem", 1.0]]], quantity=3))],  # Pays with a lower rune.
-        [("Ist", ask([[["pul", 0.0]]]))],
+        [("Lo", ask([[["ist", 5.0]]]))],  # At the estimate, not under it.
+        [("Lo", ask([[["ist", 6.0]]]))],  # Over it.
+        [("Lo", ask([[["lo", 1.0]]]))],  # Pays in the rune it gets.
+        [("Lo", ask([[]]))],  # Pays nothing anyone can read.
+        [("Lo", ask([[["ist", 2.0], ["deep worldstone shard", 5.0]]]))],  # Unmeasured.
+        [("Ist", bid([[["lo", 1.0], ["mystery charm", 1.0]]], quantity=4))],
+        [("Ist", bid([[["perfect amethyst", 20.0]]], quantity=1))],  # No rune got.
+        [("Lo", ask([[["ist", 0.0]]]))],
         [
             (
-                "Ist",
-                Listing(kind="sold", alternatives=[[["pul", 3.0]]], quantity=1, last_seen_at=NOW),
+                "Lo",
+                Listing(kind="sold", alternatives=[[["ist", 3.0]]], quantity=1, last_seen_at=NOW),
             )
         ],
     ],
 )
-def test_what_is_not_a_trade_up_into_a_higher_rune_is_left_out(rows):
-    assert up(rows) == []
+def test_what_is_not_a_discount_on_a_high_rune_is_left_out(rows):
+    assert cut(rows) == []
 
 
-def test_a_bundle_of_lower_runes_counts():
-    """Ber for 1 Lo + 3 Ohm: 14 Ist for 14."""
-    [offer] = trade_ups([("Ber", ask([[["lo", 1.0], ["ohm", 3.0]]]))], RATES)
-    assert offer.ratio == pytest.approx(1.0)
+def test_a_bundle_is_judged_whole():
+    """Ber for 1 Lo + 2 Ohm: 11 Ist for a Ber worth 14."""
+    [offer] = discounts([("Ber", ask([[["lo", 1.0], ["ohm", 2.0]]]))], RATES)
+    assert offer.ratio == pytest.approx(11 / 14)
 
 
-def test_goods_may_ride_along_with_the_lower_runes():
-    """Ist for 3 Pul + 2 Perfect Amethyst: 1.05 Ist paid for 1 Ist."""
-    [offer] = trade_ups([("Ist", ask([[["pul", 3.0], ["perfect amethyst", 2.0]]]))], RATES)
-    assert offer.pay == [("pul", 3.0), ("perfect amethyst", 2.0)]
-    assert offer.ratio == pytest.approx(1.05)
+def test_goods_may_ride_along_in_the_payment():
+    """Lo for 4 Ist + 2 Perfect Amethyst: 4.06 Ist for 5."""
+    [offer] = discounts([("Lo", ask([[["ist", 4.0], ["perfect amethyst", 2.0]]]))], RATES)
+    assert offer.pay == [("ist", 4.0), ("perfect amethyst", 2.0)]
+    assert offer.ratio == pytest.approx(4.06 / 5)
 
 
 def test_a_good_counts_once_it_is_measured():
-    rows = [("Ist", ask([[["pul", 2.0], ["deep worldstone shard", 5.0]]]))]
-    [offer] = trade_ups(rows, {**RATES, "deep worldstone shard": 0.05})
-    assert offer.ratio == pytest.approx(0.91)
+    rows = [("Lo", ask([[["ist", 3.0], ["deep worldstone shard", 5.0]]]))]
+    [offer] = discounts(rows, {**RATES, "deep worldstone shard": 0.05})
+    assert offer.ratio == pytest.approx(3.25 / 5)
 
 
-def test_goods_may_come_with_the_higher_rune():
-    """Wants 3 Pul, pays an Ist and a Perfect Amethyst."""
-    rows = [("Pul", bid([[["ist", 1.0], ["perfect amethyst", 1.0]]], quantity=3))]
-    [offer] = trade_ups(rows, RATES)
-    assert offer.get == [("ist", 1.0), ("perfect amethyst", 1.0)]
-    assert offer.ratio == pytest.approx(0.99 / 1.03)
+def test_goods_may_come_with_the_high_rune():
+    """Wants 4 Ist, pays a Lo and a Perfect Amethyst."""
+    rows = [("Ist", bid([[["lo", 1.0], ["perfect amethyst", 1.0]]], quantity=4))]
+    [offer] = discounts(rows, RATES)
+    assert offer.rune == "lo"
+    assert offer.ratio == pytest.approx(4 / 5.03)
 
 
 def test_holdings_must_cover_the_goods_too():
-    rows = [("Ist", ask([[["pul", 3.0], ["perfect amethyst", 2.0]]]))]
-    assert up(rows, {"pul": 15}) == []
-    assert up(rows, {"pul": 15, "perfect amethyst": 1}) == []
-    assert len(up(rows, {"pul": 15, "perfect amethyst": 2})) == 1
+    rows = [("Lo", ask([[["ist", 4.0], ["perfect amethyst", 2.0]]]))]
+    assert cut(rows, {"ist": 15}) == []
+    assert cut(rows, {"ist": 15, "perfect amethyst": 1}) == []
+    assert len(cut(rows, {"ist": 15, "perfect amethyst": 2})) == 1
 
 
-def test_each_alternative_is_its_own_trade_up():
-    """Lo for "5 Ist or 15 Pul or 1 Ber"."""
-    rows = [("Lo", ask([[["ist", 5.0]], [["pul", 15.0]], [["ber", 1.0]]]))]
-    assert up(rows) == [([("lo", 1.0)], [("pul", 15.0)]), ([("lo", 1.0)], [("ist", 5.0)])]
+def test_each_alternative_is_its_own_discount():
+    """Lo for "4 Ist or 12 Pul or 1 Ber"."""
+    rows = [("Lo", ask([[["ist", 4.0]], [["pul", 12.0]], [["ber", 1.0]]]))]
+    assert cut(rows) == [([("lo", 1.0)], [("pul", 12.0)]), ([("lo", 1.0)], [("ist", 4.0)])]
 
 
 def test_holdings_keep_only_what_they_can_pay_for():
     rows = [
-        ("Ist", ask([[["pul", 3.0]]])),
-        ("Lo", ask([[["ist", 5.0]]])),
-        ("Ohm", ask([[["vex", 1.0], ["pul", 2.0]]])),
+        ("Lo", ask([[["ist", 4.0]]])),
+        ("Ohm", ask([[["vex", 1.0]]])),
     ]
-    assert up(rows, {"pul": 15}) == [([("ist", 1.0)], [("pul", 3.0)])]
-    assert up(rows, {"pul": 2, "vex": 4}) == [([("ohm", 1.0)], [("vex", 1.0), ("pul", 2.0)])]
-    assert up(rows, {}) == []
+    assert cut(rows, {"ist": 4}) == [([("lo", 1.0)], [("ist", 4.0)])]
+    assert cut(rows, {"vex": 1, "ist": 3}) == [([("ohm", 1.0)], [("vex", 1.0)])]
+    assert cut(rows, {}) == []
 
 
 def test_a_buyers_wanted_runes_must_be_held_too():
-    rows = [("Pul", bid([[["ist", 1.0]]], quantity=3))]
-    assert up(rows, {"pul": 2}) == []
-    assert len(up(rows, {"pul": 3})) == 1
+    rows = [("Ist", bid([[["lo", 1.0]]], quantity=4))]
+    assert cut(rows, {"ist": 3}) == []
+    assert len(cut(rows, {"ist": 4})) == 1
 
 
-def test_bait_is_not_a_trade_up():
-    rows = [("Lo", ask([[["ist", v]]])) for v in (5.0, 5.2, 4.9, 5.1, 5.3)]
+def test_bait_is_not_a_discount():
+    rows = [("Lo", ask([[["ist", v]]])) for v in (4.5, 4.7, 4.4, 4.6, 4.8)]
     rows.append(("Lo", ask([[["el", 1.0]]])))
-    assert bait_floors(rows, RATES)["lo"] == 4.9
-    found = trade_ups(rows, RATES)
-    assert [t.pay[0][1] for t in found] == [4.9, 5.0, 5.1, 5.2, 5.3]
+    assert bait_floors(rows, RATES)["lo"] == 4.4
+    found = discounts(rows, RATES)
+    assert [d.pay[0][1] for d in found] == [4.4, 4.5, 4.6, 4.7, 4.8]
 
 
-def test_trade_ups_are_best_first_then_highest_rune_and_capped():
+def test_discounts_are_deepest_first_then_highest_rune_and_capped():
     rows = [
-        ("Ist", ask([[["pul", 3.0]]])),  # 0.99
+        ("Mal", ask([[["pul", 2.0]]])),  # 0.99
         ("Lo", ask([[["ist", 2.5]]])),  # 0.5
         ("Ber", ask([[["ist", 7.0]]])),  # 0.5, and a higher rune
-        ("Ohm", ask([[["ist", 3.0]]])),  # 1.0
+        ("Ohm", ask([[["ist", 2.7]]])),  # 0.9
     ]
-    assert [t.get[0][0] for t in trade_ups(rows, RATES)] == ["ber", "lo", "ist", "ohm"]
-    assert [t.get[0][0] for t in trade_ups(rows, RATES, limit=1)] == ["ber"]
+    assert [d.rune for d in discounts(rows, RATES)] == ["ber", "lo", "ohm", "mal"]
+    assert [d.rune for d in discounts(rows, RATES, limit=1)] == ["ber"]
 
 
 def test_a_rune_the_rates_lack_is_left_out():
-    assert up([("Ist", ask([[["pul", 3.0]]]))]) != []
-    assert trade_ups([("Ist", ask([[["pul", 3.0]]]))], {"ist": 1.0}) == []
+    assert cut([("Lo", ask([[["ist", 4.0]]]))]) != []
+    assert discounts([("Lo", ask([[["ist", 4.0]]]))], {"ist": 1.0}) == []
+
+
+def test_high_runes_run_from_mal_to_zod():
+    assert HIGH_RUNES == {"mal", "ist", "gul", "vex", "ohm", "lo", "sur", "ber", "jah", "cham", "zod"}
 
 
 async def test_an_open_bid_is_active(session):

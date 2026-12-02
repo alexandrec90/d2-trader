@@ -9,7 +9,7 @@ from d2_trader.web.routes_admin import (
     import_prices,
     notifications,
     parse_moment,
-    rates_page,
+    rates_context,
     read_notifications,
     save_rate,
     save_season,
@@ -43,7 +43,6 @@ def test_each_url_reaches_its_handler():
         ("GET", "/api/release"): served_release,
         ("GET", "/seasons"): seasons_page,
         ("POST", "/seasons"): save_season,
-        ("GET", "/rates"): rates_page,
         ("POST", "/rates"): save_rate,
         ("POST", "/rates/{currency}/clear"): clear_rate,
         ("GET", "/import"): import_page,
@@ -113,7 +112,7 @@ async def test_rates_page_shows_the_measured_fg_rate(client, sessions):
     await add_runes(sessions)
     form = {**IMPORT_FORM, "paste_as": "runes", "text": "Ber 125fg\nIst 10fg"}
     await client.post("/import", data=form)
-    page = (await client.get("/rates")).text
+    page = (await client.get("/market")).text
     assert "1 Ist = 10 fg" in page  # Seeds: Ber 12.5 Ist, so both runes say 10 fg an Ist.
     assert "95% CI" in page
     assert "1 Ber = 125 fg" in page
@@ -136,7 +135,7 @@ def test_an_fg_section_carries_the_markets_own_ber_value():
 
 
 async def test_rates_page_says_how_to_start_measuring(client):
-    assert "Not measured yet" in (await client.get("/rates")).text
+    assert "Not measured yet" in (await client.get("/market")).text
 
 
 async def test_fg_sections_list_only_markets_with_rune_prices(client, sessions):
@@ -158,23 +157,36 @@ async def test_a_manual_date_is_saved_and_beats_a_sync(client):
     assert "manual" in page.text
 
 
-async def test_rates_page_lists_rates_and_flags_forum_gold(client):
-    page = await client.get("/rates")
-    assert "Ber" in page.text
-    assert "fg" in page.text
+def rates_table(page):
+    start = page.index('<table class="rates">')
+    return page[start : page.index("</table>", start)]
+
+
+async def test_the_market_page_lists_rates_and_flags_forum_gold(client):
+    table = rates_table((await client.get("/market")).text)
+    assert "Ber" in table
+    assert "fg" in table
+
+
+async def test_rates_context_names_each_rate_and_who_set_it(session):
+    context = await rates_context(session, utcnow())
+    assert context["rates"]["ber"] > 0
+    assert context["manual"] == set() and context["derived"] == []
+    assert context["fg_markets"] == [] and context["fg_pinned"] is False
 
 
 async def test_a_rate_can_be_set_and_cleared(client):
-    await client.post("/rates", data={"currency": "FG", "value_ist": "0.25"})
-    page = await client.get("/rates")
-    assert "manual" in page.text
-    await client.post("/rates/fg/clear")
-    assert "manual" not in (await client.get("/rates")).text.split("<tbody>")[1]
+    saved = await client.post("/rates", data={"currency": "FG", "value_ist": "0.25"})
+    assert saved.headers["location"].startswith("/market?message=")
+    assert "manual" in rates_table((await client.get("/market")).text)
+    cleared = await client.post("/rates/fg/clear")
+    assert cleared.headers["location"] == "/market"
+    assert "manual" not in rates_table((await client.get("/market")).text)
 
 
 async def test_ist_cannot_be_redefined(client):
     response = await client.post("/rates", data={"currency": "Ist", "value_ist": "2"})
-    assert "error=" in response.headers["location"]
+    assert response.headers["location"].startswith("/market?error=")
 
 
 async def test_import_page_links_the_right_forums(client):

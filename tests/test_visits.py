@@ -67,8 +67,8 @@ def test_the_route_is_bound():
     assert bound == {("GET", "/listings/{listing_id}/open"): open_listing_page}
 
 
-async def store_trade_up(sessions) -> Listing:
-    """A Lo sold for 6 Ist, and one Lo asked for 15 Pul: a trade up with a page."""
+async def store_discount(sessions) -> Listing:
+    """A Lo sold for 6 Ist, and one Lo asked for 15 Pul: a discount with a page."""
     now = utcnow()
     listings = [
         ParsedListing("traderie", "s", "sold", MarketKey(), [[("ist", 6.0)]], now),
@@ -83,8 +83,8 @@ async def store_trade_up(sessions) -> Listing:
 
 
 async def test_the_open_link_redirects_to_the_listing_and_marks_it(client, sessions):
-    listing = await store_trade_up(sessions)
-    page = (await client.get("/trade-up")).text
+    listing = await store_discount(sessions)
+    page = (await client.get("/market")).text
     assert f'href="/listings/{listing.id}/open"' in page
     assert "&#10003; seen" not in page and '<tr class="visited">' not in page
 
@@ -92,7 +92,7 @@ async def test_the_open_link_redirects_to_the_listing_and_marks_it(client, sessi
     assert response.status_code == 303
     assert response.headers["location"] == listing_url("pul")
 
-    page = (await client.get("/trade-up")).text
+    page = (await client.get("/market")).text
     assert '<tr class="visited">' in page
     assert "&#10003; seen" in page
 

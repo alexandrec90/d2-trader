@@ -13,8 +13,8 @@ BASE_CURRENCY = "ist"
 
 # Measured from Traderie's softcore ladder RotW trades on 2026-11-06, late in Season 15,
 # for Pul and up. Below Pul, and for keys and gems, these are rough: they rarely move a
-# price, and refresh_rates or the Rates page replaces any of them. `fg` is a placeholder:
-# nothing measures it, so set it on the Rates page before trusting a d2jsp import.
+# price, and refresh_rates or the Market page's rates replace any of them. `fg` is a
+# placeholder: nothing measures it, so set it there before trusting a d2jsp import.
 SEED_RATES: dict[str, float] = {
     **dict.fromkeys("el eld tir nef eth ith tal ral ort thul amn sol".split(), 0.01),
     "shael": 0.02,
@@ -93,7 +93,7 @@ GOODS_BY_FAMILY: dict[str, tuple[str, ...]] = {
         "Token of Absolution",
     ),
 }
-# Currency key to display name, in the order the Currencies page shows them.
+# Currency key to display name, in the order the Market page shows them.
 GOODS = {name.lower(): name for family in GOODS_BY_FAMILY.values() for name in family}
 
 # What a price shows when there is none.

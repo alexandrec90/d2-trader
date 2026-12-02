@@ -1,7 +1,7 @@
 """Open rune and goods offers as the pages and the deal alerts see them.
 
-The Runes, Trade up and Currencies pages read offers through `open_offers` and value them
-with `valuation_rates`; the rates job reads them the same way to find deals worth a
+The Market page reads offers through `open_offers` and values them with
+`valuation_rates`; the rates job reads them the same way to find deals worth a
 notification, so an alert and the page it links to never disagree about a price.
 """
 
@@ -73,7 +73,7 @@ class RuneDeal:
 
     rune: str
     ask: Ask
-    estimate: float  # Ist per rune, the model's line on the Runes page.
+    estimate: float  # Ist per rune, the model's line on the Market page.
     market: MarketKey
 
     @property
@@ -150,7 +150,7 @@ async def send_rune_deals(
     state: SeasonState,
     now: datetime,
 ) -> int:
-    """Notify each new rune deal in one market, as the Runes page would value it.
+    """Notify each new rune deal in one market, as the Market page would value it.
 
     Returns how many were sent; an offer already notified is not sent again.
     """

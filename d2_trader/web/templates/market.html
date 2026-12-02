@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Market · D2 Trader{% endblock %}
+{% macro lots(side) -%}
+{% for currency, quantity in side %}{% if not loop.first %} + {% endif %}{{ "%g" | format(quantity) }} {{ currency_name(currency) }}{% endfor %}
+{%- endmacro %}
+{% macro market_fields() %}
+    <input type="hidden" name="platform" value="{{ market.platform }}">
+    <input type="hidden" name="mode" value="{{ market.mode }}">
+    <input type="hidden" name="ladder" value="{{ 'true' if market.ladder else 'false' }}">
+    <input type="hidden" name="version" value="{{ market.game_version }}">
+{% endmacro %}
+{% block content %}
+{# The open item rides along when the market or the discount filter changes. #}
+{% set item_query = "&item=" ~ (chosen.key | urlencode) if chosen else "" %}
+<section class="page-head">
+  <h1>Market</h1>
+  <p class="muted">{{ market.label }} · from {{ trades }} rune-for-rune trades and {{ goods_trades }} trades of goods against runes this season</p>
+  {% if markets | length > 1 %}
+  <nav class="market-picker" aria-label="Market">
+    {% for m, q in markets %}
+      <a href="/market?{{ q }}{{ item_query }}" {% if m == market %}aria-current="page"{% endif %}>{{ m.label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</section>
+
+<section class="card" id="discounts">
+  <h2>Discounts you can afford · {{ high_from }} and above</h2>
+  {% if held and not ask.show_all %}
+    <p class="muted">Only what your saved <a href="/holdings?{{ query }}">holdings</a> can pay for · <a href="/market?{{ query }}{{ item_query }}&amp;all=1#discounts">show every discount</a></p>
+  {% elif held %}
+    <p class="muted">Every discount, affordable or not · <a href="/market?{{ query }}{{ item_query }}#discounts">only what I can pay for</a></p>
+  {% else %}
+    <p class="muted">Every discount: save what you hold on the <a href="/holdings?{{ query }}">Holdings</a> page to keep only the offers you can pay for.</p>
+  {% endif %}
+  {% if discounts %}
+  <div class="scroll"><table class="asks discounts">
+    <caption class="muted">{{ discounts | length }} open offers under today's value, deepest first</caption>
+    <thead><tr><th>You get</th><th>You pay</th><th class="num">vs estimate</th><th>Their side</th><th>Listed</th></tr></thead>
+    <tbody>
+      {% for d in discounts %}
+      <tr{{ ui.visited_class(d.listing) }}>
+        <td>{% call ui.offer_link(d.listing) %}{{ lots(d.get) }}{% endcall %}</td>
+        <td>{{ lots(d.pay) }}</td>
+        <td class="num">{{ "%+.0f%%" | format((d.ratio - 1) * 100) }}</td>
+        <td class="muted">{{ "selling" if d.listing.kind == "ask" else "buying" }}</td>
+        <td class="muted">{{ humanize(d.listing.observed_at, now) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    <p class="muted">No open offer sells {{ high_from }} or a higher rune under today's value{% if held and not ask.show_all %} that your holdings can pay for{% endif %} right now. Offers are fetched every {{ every }}.</p>
+  {% endif %}
+</section>
+
+<div class="market-layout">
+<section class="card">
+  <h2>Values</h2>
+  {% if not groups[0].rows %}
+    <p class="muted">No rune trades stored for this market yet. The rates job collects them every {{ every }}; <code>python -m d2_trader run rates</code> runs it now.</p>
+  {% endif %}
+  <div class="scroll"><table class="values">
+    <thead><tr><th>Item</th><th class="num">Ist each</th><th class="num">Also</th><th class="num">Trades</th><th class="num">Best offer</th></tr></thead>
+    {% for g in groups %}
+    <tbody>
+      <tr class="group"><th colspan="5">{{ g.title }}</th></tr>
+      {% for s in g.rows %}
+      {% set a = asks.get(s.key) %}
+      <tr{% if chosen and chosen.key == s.key %} class="chosen"{% endif %}>
+        <td><a href="/market?{{ query }}&amp;item={{ s.key | urlencode }}#detail"{% if chosen and chosen.key == s.key %} aria-current="true"{% endif %}>{{ s.name }}</a></td>
+        <td class="num">{{ "%.3g" | format(s.today.value) }}</td>
+        <td class="num muted">{% if s.kind == "rune" %}{% if s.key != "ber" %}{{ "%.3g" | format(s.today.value / ber) }} Ber{% endif %}{% else %}{{ "%.3g" | format(1 / s.today.value) }} per Ist{% endif %}</td>
+        <td class="num">{{ s.direct }}{% if s.few %} <span class="muted" title="Too few to value other offers by">·</span>{% endif %}</td>
+        <td class="num">{% if a and a.cheapest %}{% set off = a.cheapest[0].value / s.today.value - 1 %}<span class="{{ 'below' if off < 0 else 'muted' }}">{{ "%+.0f%%" | format(off * 100) }}</span>{% else %}<span class="muted">none</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% if g.untraded %}<tr><td colspan="5" class="muted">No trades against runes yet: {{ g.untraded | join(", ") }}.</td></tr>{% endif %}
+    </tbody>
+    {% endfor %}
+  </table></div>
+  <p class="muted">Pick a rune or currency to see its value over time and its 10 cheapest offers. "Best offer" is the cheapest honest open offer against today's value.</p>
+</section>
+
+<section class="card detail-card" id="detail">
+  {% if chosen %}
+    {% set p = chosen.today %}
+    <h2 class="detail-head">{{ chosen.name }}
+      <span class="rune-value">{{ "%.3g" | format(p.value) }} Ist</span>
+      {% if chosen.kind == "rune" and chosen.key != "ber" %}<span class="muted">· {{ "%.3g" | format(p.value / ber) }} Ber</span>{% endif %}
+      {% if chosen.kind == "good" %}<span class="muted">· {{ "%.3g" | format(1 / p.value) }} per Ist</span>{% endif %}
+    </h2>
+    <p class="muted">95% CI {{ "%.3g" | format(p.low) }} to {{ "%.3g" | format(p.high) }} Ist · {{ chosen.direct }} {{ "trade names" if chosen.direct == 1 else "trades name" }} it{% if chosen.few %} · too few to trust{% endif %}</p>
+    {% if chart %}
+      <div class="chart-wrap" data-chart>
+        {{ chart.svg }}
+        <div class="tooltip" hidden></div>
+        <script type="application/json">{{ chart.data }}</script>
+      </div>
+    {% else %}
+      <p class="muted">One day of trades so far: a line needs two.</p>
+    {% endif %}
+    {{ ui.offers_table(asks.get(chosen.key), p.value, every if chosen.kind == "rune" else goods_every) }}
+  {% else %}
+    <h2>Value over time</h2>
+    <p class="muted">Pick a rune or currency from the values to chart it here, with its 10 cheapest open offers.</p>
+  {% endif %}
+</section>
+</div>
+
+<section class="card">
+  <h2>Is it a good deal?</h2>
+  <form class="grid" method="get" action="/market">
+    {{ market_fields() }}
+    {% if chosen %}<input type="hidden" name="item" value="{{ chosen.key }}">{% endif %}
+    <label>You give <input name="give" value="{{ ask.give }}" required maxlength="200" placeholder="20 deep shards"></label>
+    <label>You get <input name="get" value="{{ ask.get }}" required maxlength="200" placeholder="1 ist"></label>
+    <button>Check</button>
+  </form>
+  {% if deal_error %}<p class="flash error" role="alert">{{ deal_error }}</p>{% endif %}
+  {% if deal %}
+  <p class="deal deal-{{ deal.verdict }}" role="status">
+    <strong>{{ {"good": "Good deal", "bad": "Bad deal", "fair": "Fair trade", "unclear": "Too close to call"}[deal.verdict] }}</strong>
+    You get {{ "%+.0f%%" | format((deal.ratio - 1) * 100) }} in value
+    <span class="muted">(95% CI {{ "%+.0f%%" | format((deal.low - 1) * 100) }} to {{ "%+.0f%%" | format((deal.high - 1) * 100) }})</span>
+  </p>
+  <p>{{ lots(deal.give) }} <span class="muted">is worth {{ "%.3g" | format(deal.give_ist) }} Ist;</span> {{ lots(deal.get) }} <span class="muted">is worth {{ "%.3g" | format(deal.get_ist) }} Ist.</span>
+    {% if deal.fair_give %}Break-even is {{ "%.3g" | format(deal.fair_give) }} {{ currency_name(deal.give[0][0]) }}.{% endif %}</p>
+  {% endif %}
+  <details><summary class="muted">What can I type?</summary>
+    <p class="muted">Amounts and names, joined with "+": "2 pul + 10 amethysts". A short name works while only one currency fits it. {{ names | join(", ") }}.</p>
+  </details>
+</section>
+
+<section class="card" id="rates">
+  <h2>Forum gold</h2>
+  {% if fg_pinned %}
+    <p class="note">Pinned by hand at {{ "%.3g" | format(1 / rates["fg"]) }} fg per Ist. Clear the <strong>fg</strong> row below to measure it again.</p>
+  {% endif %}
+  {% for fg in fg_markets %}
+    {% set e = fg.current %}
+    <h3>{{ fg.label }}</h3>
+    {% if e %}
+      {% set ist = 1 / e.ist_per_fg %}
+      <p class="fg-headline"><strong>1 Ist = {{ "%.3g" | format(ist) }} fg</strong>
+        <span class="muted">95% CI {{ "%.3g" | format(1 / e.high) }} to {{ "%.3g" | format(1 / e.low) }} fg</span>
+        <span class="muted">· 1 Ber = {{ "%.0f" | format(ist * fg.ber_ist) }} fg</span>
+        {% if not e.observations %}<span class="muted">· no prices today, so the interval is wider</span>{% endif %}
+      </p>
+      {% if fg.chart %}
+        <div class="chart-wrap" data-chart>
+          {{ fg.chart.svg }}
+          <div class="tooltip" hidden></div>
+          <script type="application/json">{{ fg.chart.data }}</script>
+        </div>
+      {% endif %}
+      {% if fg.readings %}
+      <div class="scroll"><table>
+        <caption class="muted">Last 7 days, by rune</caption>
+        <thead><tr><th>Rune</th><th class="num">d2jsp (fg)</th><th class="num">Traderie (Ist)</th><th class="num">fg per Ist</th><th class="num">Prices</th></tr></thead>
+        <tbody>{% for r in fg.readings %}<tr><td>{{ r.rune.title() }}</td><td class="num">{{ "%.4g" | format(r.fg_median) }}</td><td class="num">{{ "%.3g" | format(r.ist_value) }}</td><td class="num">{{ "%.3g" | format(1 / r.ist_per_fg) }}</td><td class="num">{{ r.quotes }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <p class="muted">Not measured yet. Paste a d2jsp rune price list on the <a href="/import">Import</a> page, and each rune that Traderie also values gives a reading.</p>
+  {% endfor %}
+  <p class="muted">Every fg price of a rune is one reading: the rune's value in Ist from Traderie trades, over the fg it went for. All readings feed one model of the rate as a random walk with drift, so a day with no prices still has a rate, a reading far from the rest counts for less, and a reset lets the rate jump. The band is its 95% interval: it widens when prices are scarce. An fg price from any day is valued at the model's rate for that day.</p>
+</section>
+
+<section class="card">
+  <h2>Default rates</h2>
+  <p class="muted">Everything is valued in Ist. These are the defaults behind the values above; a rate set here beats a measured one in every market, forum gold included, until you clear it.</p>
+  <form class="grid" method="post" action="/rates">
+    <label>Currency <input name="currency" list="currency-options" required placeholder="fg">
+      <datalist id="currency-options">{% for c in rates %}<option value="{{ c }}"></option>{% endfor %}</datalist>
+    </label>
+    <label>Worth, in Ist <input name="value_ist" type="number" step="any" min="0" required></label>
+    <button>Save</button>
+  </form>
+  <details><summary class="muted">Every rate ({{ rates | length }})</summary>
+  <div class="scroll"><table class="rates">
+    <thead><tr><th>Currency</th><th class="num">Worth (Ist)</th><th>Set by</th><th></th></tr></thead>
+    <tbody>
+      {% for currency, value in rates.items() %}
+      <tr>
+        <td>{{ currency_name(currency) }}</td>
+        <td class="num">{{ "%.3g" | format(value) }}</td>
+        <td class="muted">{{ "manual" if currency in manual else "seed" }}</td>
+        <td>{% if currency in manual %}<form method="post" action="/rates/{{ currency }}/clear"><button class="quiet">Clear</button></form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  </details>
+  {% if derived %}
+  <details><summary class="muted">Measured from trades ({{ derived | length }})</summary>
+  <div class="scroll"><table>
+    <thead><tr><th>Currency</th><th>Market id</th><th class="num">Worth (Ist)</th><th class="num">Trades</th></tr></thead>
+    <tbody>{% for row in derived %}<tr><td>{{ currency_name(row.currency) }}</td><td>{{ row.market_id }}</td><td class="num">{{ "%.3g" | format(row.value_ist) }}</td><td class="num">{{ row.samples }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  </details>
+  {% endif %}
+</section>
+
+<section class="card">
+  <p class="muted">A rune's line is the model's value for each day and the band its 95% interval; a dot is the median of that day's trades naming it. No trade states a value in Ist, so a dot values the other side of each trade at the model's own estimate for the day. Every rune is fitted together from every trade, so a rune's line also moves with trades it is not in. A good's readings are its trades against runes, at that day's rune values; sales offering several alternatives, or paid in a mix, are left out. A dashed rule is a ladder reset, where every value may jump.</p>
+  <p class="muted">Offers come from Traderie's latest pages of open listings, both from people who have the item and, marked "they want", from people who want something else and pay in it; a bundle is listed under its most valuable rune, at the bundle's discount. Runes are fetched every {{ every }} and goods every {{ goods_every }}, so one may have sold since. Each is valued at its cheapest alternative at today's values; one priced far from the rest of its offers is hidden as bait. A discount is an offer where you get {{ high_from }} or a higher rune and pay less than it is worth today, gems, shards and keys counted once trades have valued them; "vs estimate" is what you pay against what you get. "Too close to call" means the difference is smaller than the doubt about today's values.</p>
+</section>
+{% endblock %}
