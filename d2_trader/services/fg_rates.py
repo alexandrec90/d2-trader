@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from d2_trader.currency import RUNES, normalize_currency
@@ -25,7 +25,11 @@ def fg_price(listing: Listing) -> float | None:
 
 
 async def fg_quotes(session: AsyncSession, market: MarketKey, since: datetime) -> list[FgQuote]:
-    """Every rune price in fg for a market. A buyer's offer is left out: it is not a price."""
+    """Every rune price in fg for a market. A buyer's offer is left out: it is not a price.
+
+    Only rune listings that mention fg are read. Loading every listing to keep those cost
+    seconds on each Market page; `fg_price` still decides which of them is a price.
+    """
     query = (
         select(Listing, Item.name)
         .join(Item, Item.id == Listing.item_id)
@@ -33,6 +37,8 @@ async def fg_quotes(session: AsyncSession, market: MarketKey, since: datetime) -
             Listing.market_id.in_(await comparable_market_ids(session, market)),
             Listing.observed_at >= since,
             Listing.kind != "bid",
+            func.lower(Item.name).in_(rune_item_names()),
+            cast(Listing.alternatives, Text).contains('"fg"'),
         )
     )
     quotes = []

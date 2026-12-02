@@ -1,6 +1,7 @@
 """The Market page: values, one item in depth, affordable discounts, deals and rates."""
 
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -19,7 +20,9 @@ from d2_trader.services.holdings import save_holdings
 from d2_trader.services.offers import not_mine, open_offers, valuation_rates
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import set_manual_rate
+from d2_trader.services.calendar import current_state
 from d2_trader.services.rune_values import measured_markets, rune_item
+from d2_trader.services.snapshots import save_snapshot
 from d2_trader.sources.types import ParsedListing
 from d2_trader.web import routes_market
 from d2_trader.web.routes_market import (
@@ -330,6 +333,20 @@ async def test_values_are_listed_and_a_picked_one_is_charted(client, sessions):
     assert picked.count("data-chart") == 1
     assert "3 trades name it" in picked
     assert re.search(r'<tr class="chosen">\s*<td><a [^>]*aria-current="true">Lo</a>', picked)
+
+
+async def test_the_page_shows_the_rates_jobs_kept_fits(client, sessions):
+    """No trades are stored: the values can only have come from the kept fits."""
+    now = utcnow()
+    runes, goods = fits()
+    async with sessions() as session:
+        _, seasons = await current_state(session, now)
+        market = await get_or_create_market(session, MarketKey())
+        kept = replace(runes, trades=4321)
+        await save_snapshot(session, market.id, True, seasons, now, kept, goods)
+        await session.commit()
+    page = (await client.get("/market")).text
+    assert "from 4321 rune-for-rune trades" in page
 
 
 async def test_an_unknown_item_charts_nothing(client, sessions):

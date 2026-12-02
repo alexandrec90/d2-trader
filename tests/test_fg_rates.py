@@ -54,6 +54,14 @@ async def test_quotes_come_only_from_runes(session, runes, item, make_listing):
     assert (quote.rune, quote.fg) == ("ber", 150)
 
 
+async def test_a_rune_sold_for_runes_is_not_an_fg_quote(session, runes, make_listing):
+    await fg_prices(session, runes, make_listing, {"Ber": 150})
+    for_runes = make_listing("jah-for-ber", 1.0, currency="ber")
+    await store_listings(session, runes["Jah"].id, [for_runes], NOW)
+    [quote] = await fg_quotes(session, MarketKey(), NOW - timedelta(days=1))
+    assert (quote.rune, quote.fg) == ("ber", 150)
+
+
 async def test_an_offer_to_buy_is_not_a_price(session, runes, make_listing):
     await fg_prices(session, runes, make_listing, {"Ber": 150}, kind="bid")
     assert await fg_quotes(session, MarketKey(), NOW - timedelta(days=1)) == []

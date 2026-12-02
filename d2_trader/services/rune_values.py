@@ -11,6 +11,7 @@ transfer (or `HISTORY_DAYS`, if none is known). Asks and bids are read only whil
 still sees them up, so none from an earlier season can appear either.
 """
 
+import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -105,7 +106,10 @@ async def fit_market(
     floor = model_floor(seasons, market.ladder, now)
     trades = await rune_trades(session, market, floor)
     breaks = reset_days(seasons, market.ladder)
-    return fit_runes(trades, SEED_RATES, until=now.date(), start=floor.date(), breaks=breaks)
+    # In a thread: up to half a minute of arithmetic would hold up every other request.
+    return await asyncio.to_thread(
+        fit_runes, trades, SEED_RATES, until=now.date(), start=floor.date(), breaks=breaks
+    )
 
 
 @dataclass(frozen=True)
