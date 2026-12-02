@@ -71,6 +71,12 @@ class Settings(BaseSettings):
     rune_deal_floor: str = "mal"
     rune_deal_discount: float = 0.10
 
+    # Watch deals, the operator's ask (2026-12-02): after each price run, a notification
+    # for every open ask on a watched item at least `watch_deal_discount` under its
+    # estimated price, once per offer. Bait prices never count (README, "Notifications").
+    watch_deals_enabled: bool = True
+    watch_deal_discount: float = 0.10
+
     discord_webhook_url: str | None = None
     ntfy_url: str | None = None
 

@@ -47,6 +47,9 @@ class MarketView:
     window: PriceWindow
     note: str
     quotes: list[Quote]
+    # Each ask a collector still sees up today, with its value in Ist: what a deal alert
+    # can link to. A pasted ask has nobody to say it is still up, so it is not here.
+    open_asks: tuple[tuple[Listing, float], ...] = ()
 
 
 async def store_listings(
@@ -109,13 +112,22 @@ def to_quotes(listings: list[Listing], valuation: Valuation) -> list[Quote]:
     Runes are valued at today's rates, since Ist is the unit they are measured against.
     Forum gold is valued at its rate on the listing's own day, because fg drifts.
     """
-    quotes = []
+    return [
+        Quote(listing.kind, value, listing.observed_at, listing.source)
+        for listing, value in valued(listings, valuation)
+    ]
+
+
+def valued(listings: list[Listing], valuation: Valuation) -> list[tuple[Listing, float]]:
+    """Each listing with its value in Ist, as `to_quotes` values it; one nothing can value
+    is left out."""
+    found = []
     for listing in listings:
         rates = valuation.at(listing.observed_at)
         value = unit_value(listing.alternatives, rates, listing.kind, listing.quantity)
         if value is not None:
-            quotes.append(Quote(listing.kind, value, listing.observed_at, listing.source))
-    return quotes
+            found.append((listing, value))
+    return found
 
 
 @dataclass(frozen=True)
@@ -168,7 +180,9 @@ async def market_view(
     sales = to_quotes([row for row in rows if row.kind == "sold"], valuation)
     path = fit_path([(q.at.date(), q.value) for q in sales], now.date())
     summary = summarize(quotes, path[-1] if path else None)
-    return MarketView(summary, window, seasonal_note(state, ladder), quotes)
+    confirmed = [r for r in live if r.kind == "ask" and r.source in CONFIRMED_SOURCES]
+    open_asks = tuple(valued(confirmed, valuation))
+    return MarketView(summary, window, seasonal_note(state, ladder), quotes, open_asks)
 
 
 def estimate_path(

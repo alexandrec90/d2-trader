@@ -1,5 +1,7 @@
 """Watchlists and their alert rules, and judging those rules against the market."""
 
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -8,9 +10,11 @@ from sqlalchemy.orm import selectinload
 
 from d2_trader.alerts import DIRECTIONS, METRICS, Decision, RuleState, evaluate
 from d2_trader.config import Settings
-from d2_trader.currency import alternative_value, format_in, format_range
+from d2_trader.currency import alternative_value, format_in, format_like, format_range
 from d2_trader.markets import MarketKey
-from d2_trader.models import AlertRule, Watchlist, WatchItem
+from d2_trader.models import AlertRule, Listing, Watchlist, WatchItem
+from d2_trader.services.offers import not_mine
+from d2_trader.stats import drop_outliers
 from d2_trader.forum_gold import Valuation
 from d2_trader.seasons import SeasonState
 from d2_trader.services.calendar import current_state, load_seasons
@@ -146,13 +150,98 @@ async def judge_rule(
     return decision, value
 
 
+@dataclass(frozen=True)
+class WatchDeal:
+    """An open ask on a watched item far enough under its estimated price to tell."""
+
+    listing: Listing
+    value: float  # Ist, as the dashboard values the ask.
+    estimate: float  # Ist, the dashboard's "Estimated price".
+
+    @property
+    def discount(self) -> float:
+        return 1 - self.value / self.estimate
+
+    @property
+    def key(self) -> str:
+        """One per offer, however many watches hold it; an edited listing may send again."""
+        return f"watch-deal:{self.listing.id}:{self.listing.observed_at:%Y%m%dT%H%M}"
+
+
+def watch_deals(
+    asks: Iterable[tuple[Listing, float]],
+    sold: Iterable[float],
+    estimate: float | None,
+    discount: float,
+) -> list[WatchDeal]:
+    """Asks at least `discount` under `estimate`, cheapest first.
+
+    A bait price ("Shako for 1 Ist") is judged against the asks and this window's sales
+    together, as the dashboard's lowest ask drops it: an item has too few asks of its own
+    for them alone to say what is far from the rest.
+    """
+    if not estimate:
+        return []
+    asks = list(asks)
+    kept = set(drop_outliers([v for _, v in asks] + [v for v in sold if v > 0]))
+    found = [
+        WatchDeal(listing, value, estimate)
+        for listing, value in asks
+        if value > 0 and value in kept
+    ]
+    return sorted((d for d in found if d.discount >= discount - 1e-9), key=lambda d: d.value)
+
+
+def deal_message(watch: WatchItem, deal: WatchDeal, rates: dict[str, float]) -> Message:
+    market = market_key(watch.market)
+    price = format_like(deal.value, deal.estimate, rates)
+    estimate = format_like(deal.estimate, deal.estimate, rates)
+    listing = deal.listing
+    return Message(
+        kind="watch_deal",
+        dedupe_key=deal.key,
+        title=f"{watch.item.name} {deal.discount:.0%} under estimate",
+        body=f"Asking {price}, estimate {estimate} ({market.label}).",
+        # Through the dashboard, so the offer shows as seen; the watch when it has no page.
+        url=f"/listings/{listing.id}/open" if listing.url else f"/watch/{watch.id}",
+    )
+
+
+async def send_watch_deals(
+    session: AsyncSession,
+    settings: Settings,
+    watch: WatchItem,
+    view: MarketView,
+    rates: dict[str, float],
+) -> int:
+    """Notify each new deal on one watch. Returns how many were sent.
+
+    A closed ladder market has only last season's leftovers, which would look like
+    bargains, so it sends nothing; nor does an offer the operator posted.
+    """
+    if not settings.watch_deals_enabled or view.window.closed:
+        return 0
+    estimate = view.summary.estimate.value if view.summary.estimate else None
+    sold = [q.value for q in view.quotes if q.kind == "sold"]
+    mine = not_mine([("", listing) for listing, _ in view.open_asks], settings.traderie_username)
+    theirs = {listing.id for _, listing in mine}
+    asks = [(listing, value) for listing, value in view.open_asks if listing.id in theirs]
+    sent = 0
+    for deal in watch_deals(asks, sold, estimate, settings.watch_deal_discount):
+        sent += await deliver(session, deal_message(watch, deal, rates), settings)
+    return sent
+
+
 async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime) -> int:
-    """Run every rule against the current market. Returns how many fired."""
+    """Run every rule, and look for deals, against the current market.
+
+    Returns how many notifications went out.
+    """
     state, _ = await current_state(session, now)
     fired = 0
     for watch in await enabled_watches(session):
         rules = [r for r in watch.rules if r.enabled]
-        if not rules:
+        if not rules and not settings.watch_deals_enabled:
             continue
         view, valuation = await view_for(session, watch, state, now, settings)
         rates = valuation.rates
@@ -163,4 +252,5 @@ async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime)
                     session, alert_message(watch, rule, view, value, rates, now), settings
                 )
                 fired += 1
+        fired += await send_watch_deals(session, settings, watch, view, rates)
     return fired
