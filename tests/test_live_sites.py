@@ -21,16 +21,41 @@ from datetime import UTC, datetime
 
 import pytest
 
-from d2_trader.config import get_settings
+from d2_trader.config import Settings
 from d2_trader.sources import blizzard, d2runewizard, diablo2io
 from d2_trader.sources.http import Pace, PoliteClient
 
 # A runeword page, since those are the items that trade most often.
 ITEM_PATH = "/runewords/harmony-t1234.html"
 
+# No test here opens the database, and the checkout the nightly tier runs from has no
+# `.env`. `Settings` requires a URL, so these name one that nothing reads; the user agent
+# and the rest still come from the environment and `.env` where they exist.
+NO_DATABASE = "postgresql+psycopg://unused@127.0.0.1:1/unused"
+
+
+def live_settings() -> Settings:
+    return Settings(database_url=NO_DATABASE)
+
 
 def client(interval: float) -> PoliteClient:
-    return PoliteClient(user_agent=get_settings().user_agent, pace=Pace(interval, jitter=0.5))
+    return PoliteClient(user_agent=live_settings().user_agent, pace=Pace(interval, jitter=0.5))
+
+
+def test_the_live_tier_needs_no_database_url(monkeypatch, tmp_path):
+    """Regression: the nightly local tier failed with `database_url Field required`."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("USER_AGENT", raising=False)
+    monkeypatch.chdir(tmp_path)  # No `.env` here to supply one.
+    assert live_settings().user_agent == Settings.model_fields["user_agent"].default
+    assert isinstance(client(2.0), PoliteClient)
+
+
+def test_the_live_tier_keeps_the_configured_user_agent(monkeypatch, tmp_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("USER_AGENT", "d2-trader/test")
+    monkeypatch.chdir(tmp_path)
+    assert live_settings().user_agent == "d2-trader/test"
 
 
 @pytest.mark.ci_e2e
