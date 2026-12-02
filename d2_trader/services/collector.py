@@ -193,7 +193,7 @@ async def refresh_rates(
             stored += await store_derived_rates(session, market_id, fit.today(), fit.direct)
             goods = await fit_market_goods(session, market, fit, seasons, now)
             stored += await store_derived_rates(session, market_id, goods.today(), goods.direct)
-            await save_snapshot(session, market_id, market.ladder, seasons, now, fit, goods)
+            await save_snapshot(session, market_id, market.ladder, seasons, now, (fit, goods))
             rates = await valuation_rates(session, fit, goods)
             await send_rune_deals(session, settings, market, rates, state, now)
     return stored

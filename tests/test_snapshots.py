@@ -17,6 +17,10 @@ from d2_trader.services.snapshots import (
     goods_fit_to_json,
     load_snapshot,
     market_values,
+    observed_from_json,
+    observed_to_json,
+    paths_from_json,
+    paths_to_json,
     rune_fit_from_json,
     rune_fit_to_json,
     save_snapshot,
@@ -52,6 +56,21 @@ def test_a_goods_fit_survives_the_round_trip():
     assert goods_fit_from_json(goods_fit_to_json(GOODS)) == GOODS
 
 
+def test_paths_are_kept_as_plain_rows_and_read_back():
+    paths = {"jah": path(40.0)}
+    data = paths_to_json(paths)
+    assert data["jah"][1] == [DAY.isoformat(), 40.0, 40.0 * 0.9, 40.0 * 1.1, 3]
+    assert paths_from_json(data) == paths
+    assert paths_from_json(paths_to_json({})) == {}
+
+
+def test_observed_trades_are_kept_as_plain_rows_and_read_back():
+    observed = {"jah": [(DAY, 41.5), (DAY, 38.25)], "ist": []}
+    data = observed_to_json(observed)
+    assert data == {"jah": [[DAY.isoformat(), 41.5], [DAY.isoformat(), 38.25]], "ist": []}
+    assert observed_from_json(data) == observed
+
+
 def test_empty_fits_survive_the_round_trip():
     empty = RuneFit({}, {}, 0)
     assert rune_fit_from_json(rune_fit_to_json(empty)) == empty
@@ -72,7 +91,7 @@ def test_a_non_ladder_fit_breaks_at_each_transfer():
 async def keep(session, market=None, seasons=SEASONS, runes=RUNES):
     market = market or MarketKey()
     row = await get_or_create_market(session, market)
-    await save_snapshot(session, row.id, market.ladder, seasons, NOW, runes, GOODS)
+    await save_snapshot(session, row.id, market.ladder, seasons, NOW, (runes, GOODS))
 
 
 async def test_kept_fits_are_read_instead_of_fitting(session):

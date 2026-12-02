@@ -343,7 +343,7 @@ async def test_the_page_shows_the_rates_jobs_kept_fits(client, sessions):
         _, seasons = await current_state(session, now)
         market = await get_or_create_market(session, MarketKey())
         kept = replace(runes, trades=4321)
-        await save_snapshot(session, market.id, True, seasons, now, kept, goods)
+        await save_snapshot(session, market.id, True, seasons, now, (kept, goods))
         await session.commit()
     page = (await client.get("/market")).text
     assert "from 4321 rune-for-rune trades" in page

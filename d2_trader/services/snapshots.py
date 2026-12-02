@@ -106,10 +106,10 @@ async def save_snapshot(
     ladder: bool,
     seasons: list[Season],
     now: datetime,
-    fit: RuneFit,
-    goods: GoodsFit,
+    fits: tuple[RuneFit, GoodsFit],
 ) -> None:
-    """Keep a market's fits, replacing the ones kept before."""
+    """Keep a market's fits, the pair `load_snapshot` returns, replacing the ones before."""
+    fit, goods = fits
     floor, breaks = fit_inputs(seasons, ladder, now)
     values = {
         "floor": floor,
