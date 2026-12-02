@@ -145,22 +145,22 @@ async def send_rune_deals(
     session: AsyncSession,
     settings: Settings,
     market: MarketKey,
-    fit: RuneFit,
-    goods: GoodsFit | None,
+    rates: Mapping[str, float],
     state: SeasonState,
     now: datetime,
 ) -> int:
     """Notify each new rune deal in one market, as the Market page would value it.
 
-    Returns how many were sent; an offer already notified is not sent again.
+    `rates` is `valuation_rates` for the market: the asks are ranked by it and each deal
+    is measured against it, so a rune still at its seed has an estimate, and a pin wins
+    over the model here as it does on the page. Returns how many were sent; an offer
+    already notified is not sent again.
     """
     if not settings.rune_deals_enabled or deals_paused(state, market.ladder):
         return 0
     rows = await open_offers(session, market, settings, now)
-    asks = rank_asks(rows, await valuation_rates(session, fit, goods), limit=None)
-    deals = rune_deals(
-        asks, fit.today(), market, settings.rune_deal_floor, settings.rune_deal_discount
-    )
+    asks = rank_asks(rows, rates, limit=None)
+    deals = rune_deals(asks, rates, market, settings.rune_deal_floor, settings.rune_deal_discount)
     sent = 0
     for deal in deals:
         message = Message("rune_deal", deal.key, deal.title, deal.body, deal.url)
