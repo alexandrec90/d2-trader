@@ -228,7 +228,7 @@ async def send_watch_deals(
     asks = [(listing, value) for listing, value in view.open_asks if listing.id in theirs]
     sent = 0
     for deal in watch_deals(asks, sold, estimate, settings.watch_deal_discount):
-        sent += await deliver(session, deal_message(watch, deal, rates), settings)
+        sent += await deliver(session, deal_message(watch, deal, rates))
     return sent
 
 
@@ -248,9 +248,7 @@ async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime)
         for rule in rules:
             decision, value = await judge_rule(rule, view, rates, now)
             if decision.fire and value is not None:
-                await deliver(
-                    session, alert_message(watch, rule, view, value, rates, now), settings
-                )
+                await deliver(session, alert_message(watch, rule, view, value, rates, now))
                 fired += 1
         fired += await send_watch_deals(session, settings, watch, view, rates)
     return fired

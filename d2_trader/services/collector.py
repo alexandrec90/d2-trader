@@ -204,7 +204,7 @@ async def _banner_dates(session: AsyncSession, settings, now, transport):
     return banner
 
 
-async def _report_disagreements(session, settings, official, banner) -> None:
+async def _report_disagreements(session, official, banner) -> None:
     for conflict in find_disagreements(official, banner):
         await deliver(
             session,
@@ -221,7 +221,6 @@ async def _report_disagreements(session, settings, official, banner) -> None:
                 ),
                 url="/seasons",
             ),
-            settings,
         )
 
 
@@ -231,8 +230,8 @@ async def sync_seasons(
     """Refresh the calendar. A run that learns nothing from Blizzard is a failure."""
     official = await _official_dates(session, settings, now, transport)
     banner = await _banner_dates(session, settings, now, transport)
-    await _report_disagreements(session, settings, official, banner)
-    await send_season_events(session, settings, now)
+    await _report_disagreements(session, official, banner)
+    await send_season_events(session, now)
     if not official:
         raise ValueError("no schedule found on Blizzard's news: the article format may have moved")
     return len(official)
@@ -253,13 +252,13 @@ async def watch_terror_zones(
         message = Message(
             "terror_zone", alert.key, alert.title, alert.body, d2runewizard.PROVIDED_BY
         )
-        sent += await deliver(session, message, settings)
+        sent += await deliver(session, message)
     return sent
 
 
-async def send_season_events(session: AsyncSession, settings: Settings, now: datetime) -> int:
+async def send_season_events(session: AsyncSession, now: datetime) -> int:
     sent = 0
     for event in season_events(now, await load_seasons(session)):
         message = Message("season", f"season:{event.key}", event.title, event.body, "/seasons")
-        sent += await deliver(session, message, settings)
+        sent += await deliver(session, message)
     return sent

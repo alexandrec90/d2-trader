@@ -133,6 +133,11 @@ enabled = false
 [desktop]
 enabled = false
 
+# Alerts go through devkit's one sender (`d2_trader/devkit_notify.py`, vendored): one
+# ntfy topic, set per PC as `DEVKIT_NTFY_TOPIC`, reaches the phone and the workstation.
+[notify]
+enabled = true
+
 # How a finished session's work reaches the default branch: `direct`, by the owner's
 # decision (2026-11-23). A PR from Claude Code's built-in `/ship` merges as it opens,
 # no hook gates its commit or push, and every check runs after the merge.

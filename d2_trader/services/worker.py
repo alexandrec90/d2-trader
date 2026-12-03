@@ -204,5 +204,5 @@ async def run_forever(
     while not stale():
         await tick(sessions, settings)
         async with sessions() as session, session.begin():
-            await collector.send_season_events(session, settings, utcnow())
+            await collector.send_season_events(session, utcnow())
         await asyncio.sleep(TICK_SECONDS)

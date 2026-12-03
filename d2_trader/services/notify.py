@@ -1,14 +1,25 @@
-"""Telling the operator. The dashboard inbox always works; push channels are optional."""
+"""Telling the operator. The dashboard inbox always works; the push goes through devkit.
 
+The push is devkit's one sender (`d2_trader/devkit_notify.py`, vendored by the `[notify]`
+gate in `.devkit.toml`): one ntfy topic that reaches the phone and the workstation. The
+topic is the machine's `DEVKIT_NTFY_TOPIC`, never a setting of this app.
+"""
+
+import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 
-import httpx
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from d2_trader.config import Settings
+from d2_trader import devkit_notify
 from d2_trader.models import Notification, utcnow
+
+# The channel name a row's `delivery` records the push under.
+CHANNEL = "devkit"
+
+Sender = Callable[[str, str], bool]
 
 
 @dataclass(frozen=True)
@@ -20,46 +31,29 @@ class Message:
     url: str | None = None
 
 
-def discord_payload(message: Message) -> dict:
-    link = f"\n{message.url}" if message.url else ""
-    return {"content": f"**{message.title}**\n{message.body}{link}"}
+def topic_configured() -> bool:
+    """Whether this machine has a topic to push to; without one the inbox is the only route."""
+    return bool(devkit_notify.setting(devkit_notify.TOPIC_ENV))
 
 
-async def push(
-    message: Message, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
-) -> dict[str, str]:
-    """Send to each configured channel. One channel failing never stops the other."""
-    results: dict[str, str] = {}
-    async with httpx.AsyncClient(timeout=15, transport=transport) as client:
-        if settings.discord_webhook_url:
-            results["discord"] = await _send(
-                client.post(settings.discord_webhook_url, json=discord_payload(message))
-            )
-        if settings.ntfy_url:
-            results["ntfy"] = await _send(
-                client.post(
-                    settings.ntfy_url,
-                    content=message.body.encode(),
-                    headers={"Title": message.title.encode("ascii", "replace").decode()},
-                )
-            )
-    return results
+async def push(message: Message, send: Sender | None = None) -> dict[str, str]:
+    """Push to the owner's devices. `{}` when this machine has no topic, so nothing was tried.
 
-
-async def _send(request) -> str:
-    try:
-        response = await request
-        response.raise_for_status()
-    except httpx.HTTPError as error:
-        return f"failed: {type(error).__name__}"
-    return "sent"
+    The sender is blocking and never raises, so it runs in a thread and its answer is all
+    there is to record.
+    """
+    if send is None:
+        if not topic_configured():
+            return {}
+        send = devkit_notify.notify
+    sent = await asyncio.to_thread(send, message.title, message.body)
+    return {CHANNEL: "sent" if sent else "failed"}
 
 
 async def deliver(
     session: AsyncSession,
     message: Message,
-    settings: Settings,
-    transport: httpx.AsyncBaseTransport | None = None,
+    send: Sender | None = None,
 ) -> bool:
     """Store and push a message once. Returns False if its key was already used."""
     statement = (
@@ -80,7 +74,7 @@ async def deliver(
     if inserted is None:
         return False
     row = await session.get_one(Notification, inserted)
-    row.delivery = await push(message, settings, transport)
+    row.delivery = await push(message, send)
     await session.flush()
     return True
 
