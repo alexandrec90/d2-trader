@@ -18,8 +18,13 @@ def test_run_needs_a_real_job():
 
 
 def test_run_accepts_each_job():
-    for job in ("seasons", "catalog", "diablo2io", "traderie", "rates", "goods"):
+    for job in ("seasons", "catalog", "traderie", "rates", "goods"):
         assert cli.build_parser().parse_args(["run", job]).job == job
+
+
+def test_diablo2io_sales_are_no_longer_a_job():
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["run", "diablo2io"])
 
 
 def test_rune_value_defaults_to_softcore_ladder_rotw():

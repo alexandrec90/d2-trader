@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from d2_trader.markets import MarketKey
-from d2_trader.web.forms import AddItemForm, ImportForm, MarketForm, RuleForm, parse_ethereal
+from d2_trader.web.forms import AddItemForm, MarketForm, RuleForm, parse_ethereal
 
 MARKET = {"platform": "PC", "mode": "hardcore", "ladder": "no", "game_version": "lod"}
 
@@ -23,16 +23,6 @@ def test_an_item_form_keeps_the_market_and_filter():
     form = AddItemForm(item="Shako", ethereal="yes", **MARKET)
     assert form.item == "Shako"
     assert form.ethereal_filter is True
-
-
-def test_import_defaults_to_asking_prices_for_one_item():
-    form = ImportForm(item="x", text="2 ber", **MARKET)
-    assert (form.kind, form.paste_as) == ("ask", "item")
-
-
-def test_a_rune_list_needs_no_item_and_keeps_its_market():
-    form = ImportForm(text="Ber 150fg", paste_as="runes", **MARKET)
-    assert form.market.mode == "hardcore"
 
 
 def test_a_market_outside_the_lists_is_refused():

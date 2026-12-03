@@ -25,9 +25,6 @@ from d2_trader.config import Settings
 from d2_trader.sources import blizzard, d2runewizard, diablo2io
 from d2_trader.sources.http import Pace, PoliteClient
 
-# A runeword page, since those are the items that trade most often.
-ITEM_PATH = "/runewords/harmony-t1234.html"
-
 # No test here opens the database, and the checkout the nightly tier runs from has no
 # `.env`. `Settings` requires a URL, so these name one that nothing reads; the user agent
 # and the rest still come from the environment and `.env` where they exist.
@@ -71,14 +68,6 @@ async def test_the_terror_zone_tracker_still_names_the_current_zone():
     async with client(2.0) as site:
         zones = await d2runewizard.fetch_tracker(site)
     assert zones.current, f"no current zone in d2runewizard's reply: {zones}"
-
-
-@pytest.mark.local
-async def test_diablo2io_item_pages_still_parse():
-    async with client(2.0) as site:
-        sales = await diablo2io.fetch_sold(site, ITEM_PATH)
-    assert sales, f"no sales parsed from {ITEM_PATH}"
-    assert all(s.market.platform for s in sales)
 
 
 @pytest.mark.local

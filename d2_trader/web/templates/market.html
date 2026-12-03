@@ -134,46 +134,10 @@
 </section>
 
 <section class="card" id="rates">
-  <h2>Forum gold</h2>
-  {% if fg_pinned %}
-    <p class="note">Pinned by hand at {{ "%.3g" | format(1 / rates["fg"]) }} fg per Ist. Clear the <strong>fg</strong> row below to measure it again.</p>
-  {% endif %}
-  {% for fg in fg_markets %}
-    {% set e = fg.current %}
-    <h3>{{ fg.label }}</h3>
-    {% if e %}
-      {% set ist = 1 / e.ist_per_fg %}
-      <p class="fg-headline"><strong>1 Ist = {{ "%.3g" | format(ist) }} fg</strong>
-        <span class="muted">95% CI {{ "%.3g" | format(1 / e.high) }} to {{ "%.3g" | format(1 / e.low) }} fg</span>
-        <span class="muted">· 1 Ber = {{ "%.0f" | format(ist * fg.ber_ist) }} fg</span>
-        {% if not e.observations %}<span class="muted">· no prices today, so the interval is wider</span>{% endif %}
-      </p>
-      {% if fg.chart %}
-        <div class="chart-wrap" data-chart>
-          {{ fg.chart.svg }}
-          <div class="tooltip" hidden></div>
-          <script type="application/json">{{ fg.chart.data }}</script>
-        </div>
-      {% endif %}
-      {% if fg.readings %}
-      <div class="scroll"><table>
-        <caption class="muted">Last 7 days, by rune</caption>
-        <thead><tr><th>Rune</th><th class="num">d2jsp (fg)</th><th class="num">Traderie (Ist)</th><th class="num">fg per Ist</th><th class="num">Prices</th></tr></thead>
-        <tbody>{% for r in fg.readings %}<tr><td>{{ r.rune.title() }}</td><td class="num">{{ "%.4g" | format(r.fg_median) }}</td><td class="num">{{ "%.3g" | format(r.ist_value) }}</td><td class="num">{{ "%.3g" | format(1 / r.ist_per_fg) }}</td><td class="num">{{ r.quotes }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-      {% endif %}
-    {% endif %}
-  {% else %}
-    <p class="muted">Not measured yet. Paste a d2jsp rune price list on the <a href="/import">Import</a> page, and each rune that Traderie also values gives a reading.</p>
-  {% endfor %}
-  <p class="muted">Every fg price of a rune is one reading: the rune's value in Ist from Traderie trades, over the fg it went for. All readings feed one model of the rate as a random walk with drift, so a day with no prices still has a rate, a reading far from the rest counts for less, and a reset lets the rate jump. The band is its 95% interval: it widens when prices are scarce. An fg price from any day is valued at the model's rate for that day.</p>
-</section>
-
-<section class="card">
   <h2>Default rates</h2>
-  <p class="muted">Everything is valued in Ist. These are the defaults behind the values above; a rate set here beats a measured one in every market, forum gold included, until you clear it.</p>
+  <p class="muted">Everything is valued in Ist. These are the defaults behind the values above; a rate set here beats a measured one in every market until you clear it.</p>
   <form class="grid" method="post" action="/rates">
-    <label>Currency <input name="currency" list="currency-options" required placeholder="fg">
+    <label>Currency <input name="currency" list="currency-options" required placeholder="ber">
       <datalist id="currency-options">{% for c in rates %}<option value="{{ c }}"></option>{% endfor %}</datalist>
     </label>
     <label>Worth, in Ist <input name="value_ist" type="number" step="any" min="0" required></label>

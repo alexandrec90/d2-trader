@@ -1,8 +1,7 @@
-"""Everything around the watchlists: inbox, calendar, rate pins, imports, source health."""
+"""Everything around the watchlists: inbox, calendar, rate pins, source health."""
 
 import os
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -10,24 +9,16 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from d2_trader.currency import normalize_currency
-from d2_trader.markets import MarketKey, d2jsp_forum_url
 from d2_trader.release import RELEASE_ENV
 from d2_trader.models import utcnow
 from d2_trader.seasons import typical_season_days
 from d2_trader.services.calendar import apply_date, current_state
-from d2_trader.services.catalog import get_item_by_name
-from d2_trader.forum_gold import WINDOW_DAYS, FgEstimate, RuneReading, readings
-from d2_trader.services.fg_rates import fg_markets, fg_quotes, valuation_for
-from d2_trader.services.imports import PasteRequest, import_paste, import_rune_prices
 from d2_trader.services.live import data_version
 from d2_trader.services.notify import mark_all_read, recent_notifications, unread_count
 from d2_trader.services.rates import clear_manual_rate, load_rates, rate_rows, set_manual_rate
 from d2_trader.services.sources_view import source_health
-from d2_trader.services.watch import evaluate_all
-from d2_trader.web.charts import Chart, rate_chart
-from d2_trader.web.forms import ImportForm
 from d2_trader.web.pages import get_session, render
-from d2_trader.web.routes_watch import redirect
+from d2_trader.web.routes_watch import HIDDEN_CURRENCIES, redirect
 
 router = APIRouter()
 Db = Annotated[AsyncSession, Depends(get_session)]
@@ -101,39 +92,14 @@ async def save_season(
     return redirect("/seasons", message=f"Season {number} updated")
 
 
-@dataclass(frozen=True)
-class FgMarket:
-    label: str
-    current: FgEstimate | None
-    chart: Chart | None
-    ber_ist: float  # This market's own Ber value, to say what a Ber costs in fg.
-    readings: list[RuneReading] = field(default_factory=list)  # The last week, by rune.
-
-
-async def fg_sections(session: AsyncSession, now: datetime) -> list[FgMarket]:
-    """The measured forum gold rate of every market that has rune prices in fg."""
-    _, seasons = await current_state(session, now)
-    sections = []
-    for market_id, market in await fg_markets(session, now):
-        valuation = await valuation_for(session, market_id, market, seasons, now)
-        chart = rate_chart(valuation.fg_history, seasons, now=now, title=f"fg in {market.label}")
-        ber = valuation.rates["ber"]
-        recent = await fg_quotes(session, market, now - timedelta(days=WINDOW_DAYS))
-        by_rune = readings(recent, valuation.rates)
-        sections.append(FgMarket(market.label, valuation.current_fg, chart, ber, by_rune))
-    return sections
-
-
-async def rates_context(session: AsyncSession, now: datetime) -> dict[str, object]:
-    """What the Market page's rates section shows: forum gold, and every rate by source."""
-    rows = await rate_rows(session)
-    manual = {r.currency for r in rows if r.source == "manual"}
+async def rates_context(session: AsyncSession) -> dict[str, object]:
+    """What the Market page's rates section shows: every rate, and who set it."""
+    rows = [r for r in await rate_rows(session) if r.currency not in HIDDEN_CURRENCIES]
+    rates = await load_rates(session, None)
     return {
-        "rates": await load_rates(session, None),
-        "manual": manual,
+        "rates": {c: v for c, v in rates.items() if c not in HIDDEN_CURRENCIES},
+        "manual": {r.currency for r in rows if r.source == "manual"},
         "derived": [r for r in rows if r.source == "derived"],
-        "fg_markets": await fg_sections(session, now),
-        "fg_pinned": "fg" in manual,
     }
 
 
@@ -160,39 +126,6 @@ async def clear_rate(currency: str, session: Db):
     await clear_manual_rate(session, currency)
     await session.commit()
     return redirect(RATES_PAGE)
-
-
-@router.get("/import", response_class=HTMLResponse)
-async def import_page(request: Request, session: Db):
-    links = [
-        (key.label, d2jsp_forum_url(key))
-        for key in (
-            MarketKey(mode=mode, ladder=ladder)
-            for mode in ("softcore", "hardcore")
-            for ladder in (True, False)
-        )
-    ]
-    return await render(request, session, "import.html", forum_links=links)
-
-
-@router.post("/import")
-async def import_prices(request: Request, session: Db, form: Annotated[ImportForm, Form()]):
-    now = utcnow()
-    if form.paste_as == "runes":
-        result = await import_rune_prices(session, form.market, form.kind, form.text, now)
-        summary = f"Stored {result.stored} rune prices"
-    else:
-        found = await get_item_by_name(session, form.item)
-        if found is None:
-            return redirect("/import", error=f"No item named '{form.item}' in the catalog")
-        paste = PasteRequest(found.id, form.market, form.kind, form.ethereal_filter, form.text)
-        result = await import_paste(session, paste, now)
-        summary = f"Stored {result.stored} prices for {found.name}"
-    await evaluate_all(session, request.app.state.settings, now)
-    await session.commit()
-    if result.skipped:
-        summary += f"; skipped {len(result.skipped)}: " + " | ".join(result.skipped[:5])
-    return redirect("/import", message=summary)
 
 
 @router.get("/sources", response_class=HTMLResponse)

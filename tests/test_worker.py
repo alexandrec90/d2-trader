@@ -71,7 +71,6 @@ def test_every_source_has_a_job(settings):
     assert names == {
         "seasons",
         "catalog",
-        "diablo2io",
         "traderie",
         "rates",
         "goods",
@@ -81,7 +80,7 @@ def test_every_source_has_a_job(settings):
 
 def test_jobs_that_move_valuations_recheck_alerts(settings):
     moving = {spec.name for spec in job_specs(settings) if spec.collects_prices}
-    assert moving == {"diablo2io", "traderie", "rates"}
+    assert moving == {"traderie", "rates"}
 
 
 def job(result, collects=False):
@@ -275,7 +274,7 @@ def test_each_job_knows_whether_its_source_is_on(settings):
     specs = {spec.name: spec for spec in job_specs(settings)}
     assert specs["traderie"].enabled is settings.traderie_enabled
     assert specs["rates"].enabled is settings.traderie_enabled
-    assert specs["diablo2io"].enabled is settings.diablo2io_enabled
+    assert specs["catalog"].enabled is settings.diablo2io_enabled
     assert specs["seasons"].enabled is True
     assert specs["terror_zones"].enabled is settings.terror_zones_enabled
 

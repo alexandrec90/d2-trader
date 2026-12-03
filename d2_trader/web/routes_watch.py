@@ -10,7 +10,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from d2_trader.currency import normalize_currency
-from d2_trader.markets import d2jsp_forum_url
 from d2_trader.models import AlertRule, Watchlist, WatchItem, utcnow
 from d2_trader.services.calendar import current_state
 from d2_trader.services.catalog import get_item_by_name, market_key, search_items
@@ -36,6 +35,8 @@ router = APIRouter()
 Db = Annotated[AsyncSession, Depends(get_session)]
 HISTORY_DAYS = 120
 RECENT_DAYS = 14
+# Forum gold is d2jsp's currency, and the dashboard shows Traderie's market only.
+HIDDEN_CURRENCIES = frozenset({"fg"})
 
 
 @dataclass(frozen=True)
@@ -155,8 +156,7 @@ async def watch_detail(watch_id: int, request: Request, session: Db):
         listings=listings,
         # The page shows the first 40; see watch.html.
         visited=await visited_urls(session, (listing.url for listing in listings[:40])),
-        d2jsp_url=d2jsp_forum_url(wanted.market),
-        currencies=sorted(rates),
+        currencies=sorted(c for c in rates if c not in HIDDEN_CURRENCIES),
     )
 
 

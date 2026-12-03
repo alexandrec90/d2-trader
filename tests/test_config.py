@@ -68,5 +68,12 @@ def test_terror_zones_are_polled_no_faster_than_the_trackers_cache():
     assert Settings(_env_file=None, database_url="x").terror_zone_poll_minutes * 60 >= 30
 
 
+def test_the_operators_poll_intervals_are_the_defaults():
+    defaults = Settings(_env_file=None, database_url="x")
+    assert defaults.traderie_poll_minutes == 30
+    # Two checks per 30-minute terror zone slot.
+    assert defaults.terror_zone_poll_minutes == 15
+
+
 def test_get_settings_is_cached():
     assert get_settings() is get_settings()

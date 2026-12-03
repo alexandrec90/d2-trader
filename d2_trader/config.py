@@ -30,9 +30,8 @@ class Settings(BaseSettings):
     # request every 5-10 seconds rather than a metronome.
     pace_jitter: float = 1.0
 
-    traderie_poll_minutes: int = 60
-    # diablo2.io caches its "sold" block for a day, so polling harder learns nothing.
-    diablo2io_poll_hours: int = 24
+    # Watched items' listings, every 30 minutes by the operator's choice (2026-12-02).
+    traderie_poll_minutes: int = 30
     season_poll_hours: int = 6
     catalog_poll_days: int = 7
     # Rune trades and the rune asks the Market page lists. Hourly by the operator's choice
@@ -55,8 +54,10 @@ class Settings(BaseSettings):
 
     # Terror zones, from d2runewizard.com's open tracker API (README, "Data sources").
     terror_zones_enabled: bool = True
-    # Its cache lives 30s to a few minutes; the next zone is known for most of a slot.
-    terror_zone_poll_minutes: int = 5
+    # Zones change every 30 minutes, so two checks a slot, by the operator's choice
+    # (2026-12-02). Its cache lives 30s to a few minutes; the next zone is known for most
+    # of a slot.
+    terror_zone_poll_minutes: int = 15
     # A reading this soon after a change may still be the last slot's.
     terror_zone_settle_minutes: int = 3
     d2runewizard_min_interval_s: float = 5.0

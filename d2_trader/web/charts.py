@@ -14,7 +14,6 @@ from html import escape
 from markupsafe import Markup
 
 from d2_trader.currency import format_like, format_range, format_value
-from d2_trader.forum_gold import FgEstimate
 from d2_trader.seasons import Season
 from d2_trader.stats import DayPoint
 from d2_trader.trend import PathPoint
@@ -199,63 +198,6 @@ def _finish(marks: list[str], rows: list[dict], title: str) -> Chart:
         Markup(svg),  # noqa: S704 - built here from numbers and an escaped title
         Markup(payload),  # noqa: S704 - JSON with every `<` already escaped
     )
-
-
-def fg_per_ist(estimate: FgEstimate) -> tuple[float, float, float]:
-    """The rate the way traders say it, "an Ist is 12 fg", with its interval flipped too."""
-    return 1 / estimate.ist_per_fg, 1 / estimate.high, 1 / estimate.low
-
-
-def _rate_marks(points: list[tuple[date, FgEstimate]], scale: Scale) -> list[str]:
-    flipped = [(day, fg_per_ist(e)) for day, e in points]
-    # A long gap can widen the interval far past anything plotted, so it is cut at the top.
-    top = [(scale.x(d), scale.y(min(high, scale.ceiling))) for d, (_, _, high) in flipped]
-    bottom = [(scale.x(d), scale.y(low)) for d, (_, low, _) in reversed(flipped)]
-    line = [(scale.x(day), scale.y(value)) for day, (value, _, _) in flipped]
-    dots = [
-        f'<circle class="dot sold" cx="{scale.x(day)}" cy="{scale.y(fg_per_ist(e)[0])}" r="3"/>'
-        for day, e in points
-        if e.observations
-    ]
-    return [
-        f'<polygon class="band" points="{_polyline(top + bottom)}"/>',
-        f'<polyline class="line ask" points="{_polyline(line)}"/>',
-        *dots,
-    ]
-
-
-def _rate_rows(points: list[tuple[date, FgEstimate]], scale: Scale) -> list[dict]:
-    rows = []
-    for day, estimate in points:
-        value, low, high = fg_per_ist(estimate)
-        count = estimate.observations
-        evidence = f"{count} rune prices that day" if count else "no prices that day: estimated"
-        rows.append(
-            {
-                "x": scale.x(day),
-                "day": f"{day:%b %d, %Y}",
-                "lines": [
-                    f"1 Ist = {value:.3g} fg",
-                    f"95% CI {low:.3g} to {high:.3g} fg",
-                    evidence,
-                ],
-            }
-        )
-    return rows
-
-
-def rate_chart(
-    history: dict[date, FgEstimate], seasons: list[Season], *, now: datetime, title: str
-) -> Chart | None:
-    """Forum gold per Ist over time: the model's line, its 95% band, and days with prices."""
-    points = sorted(history.items())
-    if len(points) < MIN_POINTS:
-        return None
-    values = [fg_per_ist(e) for _, e in points]
-    peak = max(min(high, 2 * value) for value, _, high in values)
-    scale = Scale(points[0][0], max(points[-1][0], now.date()), nice_ceiling(peak))
-    marks = [*_seasons(seasons, scale, now), *_grid(scale), *_date_axis(scale)]
-    return _finish([*marks, *_rate_marks(points, scale)], _rate_rows(points, scale), title)
 
 
 def daily_medians(observed: list[tuple[date, float]]) -> dict[date, tuple[float, int]]:

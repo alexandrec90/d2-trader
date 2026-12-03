@@ -5,7 +5,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
-from test_diablo2io import BANNER, page, sale
+from test_diablo2io import BANNER
 from test_traderie import raw_listing
 
 from d2_trader.currency import GOODS, SEED_RATES
@@ -21,7 +21,6 @@ from d2_trader.services.collector import (
     Target,
     measured_targets,
     shuffled,
-    watched_items,
     watched_targets,
 )
 from d2_trader.services.pricing import store_listings
@@ -76,7 +75,6 @@ async def test_one_item_on_two_lists_is_collected_once(session, watch, item, mar
     await session.flush()
     await add_watch(session, other.id, item.id, market, None)
     watches = await enabled_watches(session)
-    assert len(watched_items(watches)) == 1
     assert watched_targets(watches) == [Target(watch.item, market)]
 
 
@@ -92,26 +90,11 @@ async def test_catalog_sync_fills_items(session, settings):
     assert await count(session, Item) == 1
 
 
-async def test_diablo2io_stores_sales_for_watched_items(session, settings, watch, item):
-    html = page(sale([(1, "Ist")], ["Ladder", "PC"]))
-    pages = {item.diablo2io_path: (200, html)}
-    assert await collector.collect_diablo2io(session, settings, NOW, transport(pages)) == 1
-    assert await count(session) == 1
-
-
-async def test_collecting_again_adds_no_duplicates(session, settings, watch, item):
-    html = page(sale([(1, "Ist")], ["Ladder", "PC"]))
-    pages = transport({item.diablo2io_path: (200, html)})
-    await collector.collect_diablo2io(session, settings, NOW, pages)
-    await collector.collect_diablo2io(session, settings, NOW, pages)
-    assert await count(session) == 1
-
-
 async def test_a_switched_off_source_makes_no_requests(session, settings, watch):
     settings.diablo2io_enabled = False
     seen = []
     with pytest.raises(SourceDisabled):
-        await collector.collect_diablo2io(session, settings, NOW, transport({}, seen))
+        await collector.sync_catalog(session, settings, NOW, transport({}, seen))
     assert seen == []
 
 
