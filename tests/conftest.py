@@ -18,11 +18,13 @@ from alembic.config import Config
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from d2_trader import devkit_notify
 from d2_trader.config import Settings, get_settings
 from d2_trader.db import make_engine
 from d2_trader.markets import MarketKey
 from d2_trader.models import Item
 from d2_trader.seasons import Season, season_state
+from d2_trader.services import notify
 from d2_trader.sources.http import LAST_REQUEST
 from d2_trader.sources.types import ParsedListing
 from d2_trader.web.app import create_app
@@ -38,6 +40,22 @@ def fresh_pacing():
     LAST_REQUEST.clear()
     yield
     LAST_REQUEST.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_real_push(monkeypatch):
+    """No test reaches the owner's phone.
+
+    The topic is the machine's, and on Windows it is read from the registry too, so
+    clearing the environment would not stop it: the suite on the workstation would push
+    every alert a test fires. A test of the push itself puts back what it needs.
+    """
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to push a real alert through devkit_notify")
+
+    monkeypatch.setattr(notify, "topic_configured", lambda: False)
+    monkeypatch.setattr(devkit_notify, "notify", refuse)
 
 
 def loop_factories(platform: str) -> dict | None:
@@ -110,8 +128,6 @@ def settings(database_url) -> Settings:
         _env_file=None,
         database_url=database_url,
         traderie_enabled=False,
-        discord_webhook_url=None,
-        ntfy_url=None,
         diablo2io_min_interval_s=0,
         traderie_min_interval_s=0,
         blizzard_min_interval_s=0,

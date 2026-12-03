@@ -1,0 +1,25 @@
+# docker-compose.yml now passes the PC's DEVKIT_NTFY_TOPIC (and DEVKIT_NTFY_SERVER) into
+# the containers, so alerts go out through devkit's shared sender. A compose edit is the
+# one thing `release.py` cannot deploy: the running `app` and `worker` keep their old
+# environment, and push nothing, until they are recreated.
+on = "every-machine"
+when = "merged"
+agent = """
+Recreate d2-trader's `app` and `worker` containers so they receive the PC's
+DEVKIT_NTFY_TOPIC. Work on this PC only.
+
+Run `docker ps --filter name=d2-trader --format "{{.Names}}"`. If no d2-trader container
+is running here, there is nothing to do: say so in the intent and stop. Do not start
+d2-trader's stack on a PC that is not already running it.
+
+If it is running: bring the static d2-trader checkout to origin/main if it is behind and
+clean. Confirm DEVKIT_NTFY_TOPIC is set for the user on this PC (process environment, or
+HKCU\\Environment) without printing its value. If it is not set, stop and report that,
+since devkit sets it per PC. Otherwise run `docker compose up -d app worker` there, from a
+shell that has the variable in its environment, then confirm with
+`docker compose exec -T worker printenv DEVKIT_NTFY_TOPIC` that it is non-empty (report
+only that it is non-empty, never the value).
+
+Then remove the dead DISCORD_WEBHOOK_URL and NTFY_URL lines from that checkout's `.env`,
+if present; the app no longer reads them. Delete no volume and touch no other service.
+"""

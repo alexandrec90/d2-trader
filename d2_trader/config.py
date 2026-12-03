@@ -77,9 +77,6 @@ class Settings(BaseSettings):
     watch_deals_enabled: bool = True
     watch_deal_discount: float = 0.10
 
-    discord_webhook_url: str | None = None
-    ntfy_url: str | None = None
-
     @field_validator("rune_deal_floor")
     @classmethod
     def _a_rune(cls, value: str) -> str:

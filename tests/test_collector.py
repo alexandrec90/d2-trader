@@ -423,8 +423,8 @@ async def test_conflicting_sources_raise_a_notification(session, settings):
 async def test_a_season_milestone_is_sent_once(session, settings):
     await ensure_seed_seasons(session)
     soon = datetime(2026, 11, 8, tzinfo=UTC)
-    assert await collector.send_season_events(session, settings, soon) == 1
-    assert await collector.send_season_events(session, settings, soon) == 0
+    assert await collector.send_season_events(session, soon) == 1
+    assert await collector.send_season_events(session, soon) == 0
 
 
 TZ_PATH = "/api/trackers/terror-zone"

@@ -18,6 +18,10 @@ x-app-image: &app-image
   env_file: .env
   environment:
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-d2_trader}:${POSTGRES_PASSWORD:-d2_trader_local_dev}@db:5432/${POSTGRES_DB:-d2_trader}
+    # devkit's alert route (`d2_trader/devkit_notify.py`): the PC's own user variables,
+    # passed through, never set in `.env`. Unset means alerts stay in the dashboard inbox.
+    DEVKIT_NTFY_TOPIC: ${DEVKIT_NTFY_TOPIC:-}
+    DEVKIT_NTFY_SERVER: ${DEVKIT_NTFY_SERVER:-}
   volumes:
     # Bind-mounted so a merge into this checkout reaches the containers. The venv stays in
     # an anonymous volume so the host's (Windows) .venv never shadows the container's

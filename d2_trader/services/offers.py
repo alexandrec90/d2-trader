@@ -164,5 +164,5 @@ async def send_rune_deals(
     sent = 0
     for deal in deals:
         message = Message("rune_deal", deal.key, deal.title, deal.body, deal.url)
-        sent += await deliver(session, message, settings)
+        sent += await deliver(session, message)
     return sent

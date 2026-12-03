@@ -17,7 +17,6 @@ because guessing them wrong is worse than leaving them blank.
 ## Before relying on it
 
 - [ ] Add the items to watch: Traderie item prices are only fetched for watched items
-- [ ] Set `DISCORD_WEBHOOK_URL` or `NTFY_URL` to get alerts on your phone
 
 ## Ideas
 
