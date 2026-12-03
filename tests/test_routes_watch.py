@@ -144,6 +144,13 @@ async def test_scraped_text_is_escaped_on_the_page(client, watch_id, sessions, m
     assert "&lt;script&gt;" in page.text.lower()
 
 
+async def test_watch_page_offers_no_forum_gold_and_no_d2jsp(client, watch_id):
+    page = (await client.get(f"/watch/{watch_id}")).text
+    assert '<option value="fg">' not in page
+    assert '<option value="ber">' in page
+    assert "d2jsp" not in page
+
+
 async def test_a_missing_watch_is_a_404(client):
     assert (await client.get("/watch/99999")).status_code == 404
 

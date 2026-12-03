@@ -250,7 +250,7 @@ async def market_page(
         goods_every=hours_label(settings.goods_poll_hours),
         names=[display_name(c) for c in (*GOODS, *reversed(RUNES))],
         **await offers_context(session, market, settings, ask, now),
-        **await rates_context(session, now),
+        **await rates_context(session),
     )
 
 

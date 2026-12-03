@@ -24,10 +24,9 @@
 <section class="card">
   <h2>Where the data comes from</h2>
   <dl class="plain">
-    <div><dt>diablo2.io</dt><dd>Item catalog, plus the last 10 sales per item, lagged 3 days. Automatic, within its robots.txt, once a day.</dd></div>
+    <div><dt>diablo2.io</dt><dd>Item catalog, weekly, within its robots.txt. Its sales are not collected: every price here is Traderie's.</dd></div>
     <div><dt>Traderie</dt><dd>Live asks, bids and completed trades per market. Off by default because its Terms of Service forbid automated access. See the README before setting <code>TRADERIE_ENABLED</code>.</dd></div>
-    <div><dt>d2jsp</dt><dd>Paste only, on the <a href="/import">Import</a> page. Its rules forbid automation.</dd></div>
-    <div><dt>d2runewizard.com</dt><dd>The online terror zone, now and next, as players report it, from its <a href="https://d2runewizard.com/terror-zone-tracker" rel="noreferrer">tracker</a>'s open API. Checked every few minutes; a watched zone (<code>TERROR_ZONE_WATCH</code>) sends a notification.</dd></div>
+    <div><dt>d2runewizard.com</dt><dd>The online terror zone, now and next, as players report it, from its <a href="https://d2runewizard.com/terror-zone-tracker" rel="noreferrer">tracker</a>'s open API. Checked every 15 minutes; a watched zone (<code>TERROR_ZONE_WATCH</code>) sends a notification.</dd></div>
     <div><dt>Blizzard news</dt><dd>The official season schedule, checked every few hours, and cross-checked against diablo2.io's announcement.</dd></div>
   </dl>
 </section>

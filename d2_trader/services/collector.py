@@ -48,10 +48,6 @@ def shuffled[T](things: list[T]) -> list[T]:
     return random.sample(things, len(things))
 
 
-def watched_items(watches: list[WatchItem]) -> list[Item]:
-    return list({w.item.id: w.item for w in watches}.values())
-
-
 def watched_targets(watches: list[WatchItem]) -> list[Target]:
     """Each (item, market) once, however many watchlists hold it."""
     pairs = {(w.item.id, market_key(w.market)): w.item for w in watches}
@@ -65,21 +61,6 @@ async def sync_catalog(
         raise SourceDisabled("diablo2.io is switched off")
     async with _client(settings, settings.diablo2io_min_interval_s, transport) as client:
         return await upsert_catalog(session, await diablo2io.fetch_catalog(client))
-
-
-async def collect_diablo2io(
-    session: AsyncSession, settings: Settings, now: datetime, transport=None
-) -> int:
-    if not settings.diablo2io_enabled:
-        raise SourceDisabled("diablo2.io is switched off")
-    stored = 0
-    items = watched_items(await enabled_watches(session))
-    pages = [(item.id, item.diablo2io_path) for item in items if item.diablo2io_path]
-    async with _client(settings, settings.diablo2io_min_interval_s, transport) as client:
-        for item_id, path in pages:
-            sales = await diablo2io.fetch_sold(client, path)
-            stored += await store_listings(session, item_id, sales, now)
-    return stored
 
 
 async def _traderie_id(client: PoliteClient, item: Item) -> str | None:

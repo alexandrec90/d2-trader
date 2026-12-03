@@ -70,13 +70,6 @@ def job_specs(settings: Settings) -> list[JobSpec]:
             enabled=d2io,
         ),
         JobSpec(
-            "diablo2io",
-            collector.collect_diablo2io,
-            timedelta(hours=settings.diablo2io_poll_hours),
-            collects_prices=True,
-            enabled=d2io,
-        ),
-        JobSpec(
             "traderie",
             collector.collect_traderie,
             timedelta(minutes=settings.traderie_poll_minutes),

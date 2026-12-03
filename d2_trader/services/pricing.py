@@ -21,6 +21,7 @@ from d2_trader.seasons import (
     window_for,
 )
 from d2_trader.services.catalog import comparable_market_ids, get_or_create_market
+from d2_trader.sources import traderie
 from d2_trader.sources.types import ParsedListing
 from d2_trader.stats import Quote, Summary, summarize
 from d2_trader.trend import PathPoint, fit_path
@@ -92,7 +93,9 @@ async def store_listings(
 
 
 async def _listings(session: AsyncSession, wanted: PriceQuery, since: datetime) -> list[Listing]:
+    """Traderie's listings only: the one source whose prices the dashboard shows."""
     query = select(Listing).where(
+        Listing.source == traderie.SOURCE,
         Listing.item_id == wanted.item_id,
         Listing.market_id.in_(await comparable_market_ids(session, wanted.market)),
         Listing.observed_at >= since,

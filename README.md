@@ -50,10 +50,10 @@ Read this before changing what the collectors do. Each source's rules were check
 | Source | What it gives | How it is reached |
 | --- | --- | --- |
 | Blizzard news | The official season schedule | Automatic, every 6 hours |
-| diablo2.io | Item catalog; last 10 sales per item, 3 days late | Automatic, daily, inside its robots.txt, one page a minute |
-| Traderie | Live asks, bids and completed trades, per market | Automatic, hourly, when `TRADERIE_ENABLED=true` |
-| d2jsp | Forum gold prices | **By hand only**, on the Import page |
-| d2runewizard.com | The online terror zone, now and next | Automatic, every 5 minutes, through its open API |
+| diablo2.io | Item catalog; a second opinion on season dates (its sales are not collected) | Automatic, weekly, inside its robots.txt, one page a minute |
+| Traderie | Live asks, bids and completed trades, per market | Automatic, every 30 minutes, when `TRADERIE_ENABLED=true` |
+| d2jsp | Forum gold prices | **Not collected** |
+| d2runewizard.com | The online terror zone, now and next | Automatic, every 15 minutes, through its open API |
 
 **Traderie is on, by the operator's decision.** Its
 [Terms of Service](https://traderie.com/termsofservice), section 4, say you agree not to
@@ -66,8 +66,8 @@ undocumented, and could change without notice.
 
 **d2jsp is never fetched.** Its [rules](https://forums.d2jsp.org/info.php?p=9) say "No
 botting or automation of any features within d2jsp", including page refreshing, and its
-forums sit behind a bot challenge. Read a thread yourself and paste the lines into the
-Import page. A pasted rune price list is also what measures the forum gold rate.
+forums sit behind a bot challenge. The dashboard had an Import page for pasting its
+prices by hand; it went unused and was removed on 2026-12-02.
 
 **Terror zones come from d2runewizard.com**, checked 2026-11-30. Its tracker API is
 offered for integrations ([fair use](https://d2runewizard.com/integration)): link back
@@ -87,21 +87,15 @@ on a 403 or a challenge page, with no retries, and a blocked job waits four time
 interval. Do not add a browser user agent, a proxy or a challenge solver: a refusal is an
 answer.
 
-## Forum gold
+## Only Traderie's prices are shown
 
-d2jsp prices in forum gold, which has no fixed value, so it is measured through runes,
-the one thing priced on both sides:
-
-1. Every fg price of a rune is one reading: the rune's value in Ist from Traderie's
-   rune-for-rune trades, over the fg it went for.
-2. All readings, from every rune and every day, feed the price model below. The Market
-   page's rates section shows the rate today with its 95% interval, its history, and the last week's
-   readings by rune.
-3. Every fg price is valued at the model's rate for its own day.
-
-So keep it fed: paste a d2jsp rune price list now and then (Import, "Rune price list").
-Between pastes the rate carries on, its interval widening to say how stale it is.
-Setting `fg` by hand on the Market page pins it instead, until cleared.
+Every price on the dashboard, and every price an alert judges, is a Traderie listing
+(`_listings` in `services/pricing.py`, `active_asks` in `services/rune_values.py`).
+diablo2.io's sales are not collected (the job was removed on 2026-12-02; rows it stored
+earlier stay in `listings`, unread), and forum gold (d2jsp's currency)
+appears nowhere on the dashboard: no rate section, no rate row, no rule currency. The
+code that measured fg through runes (`forum_gold.py`, `services/fg_rates.py`) remains,
+with no prices left to feed it.
 
 ## Live pages
 
@@ -195,8 +189,7 @@ take.
 `python -m d2_trader rune-value lo` prints one rune's value today with its 95% interval
 and its last two weeks (`--mode`, `--non-ladder`, `--version` pick the market). Checked on
 simulated rune markets (`tests/test_rune_model.py`), the interval held the true value on
-93% of days with clean trades and 89% with one trade in twenty a bait price. Forum gold
-is measured against these values, as above.
+93% of days with clean trades and 89% with one trade in twenty a bait price.
 
 **Other currencies** (worldstone shards, keys, perfect gems, statues, essences; the list
 is `GOODS_BY_FAMILY` in `currency.py`) are valued in `goods.py` against the runes, after

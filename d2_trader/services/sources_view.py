@@ -11,7 +11,6 @@ from d2_trader.services.worker import job_specs, last_run
 JOB_LABELS = {
     "seasons": "Season calendar (Blizzard, diablo2.io)",
     "catalog": "Item catalog (diablo2.io)",
-    "diablo2io": "Prices: diablo2.io",
     "traderie": "Prices: Traderie",
     "rates": "Rune rates (Traderie)",
     "goods": "Gems, shards, keys and the like (Traderie)",

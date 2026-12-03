@@ -50,8 +50,6 @@ h1, h2 { margin: 0; line-height: 1.2; font-weight: 650; }
 h1 { font-size: 24px; }
 h2 { font-size: 16px; }
 h3 { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
-.fg-headline { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0; }
-.fg-headline strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-2); font-size: 13px; }
 
 .top {

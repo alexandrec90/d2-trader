@@ -430,6 +430,17 @@ async def test_an_open_bid_is_active(session):
     assert [(name, row.kind) for name, row in found] == [("Ist", "bid")]
 
 
+async def test_only_traderie_offers_are_active(session):
+    lo = await rune_item(session, "lo")
+    listings = [
+        ParsedListing(source, f"{source}-1", "ask", LADDER, [[("ist", 5.0)]], NOW)
+        for source in ("traderie", "d2jsp")
+    ]
+    await store_listings(session, lo.id, listings, NOW)
+    found = await active_asks(session, LADDER, NOW - timedelta(hours=13))
+    assert [row.source for _, row in found] == ["traderie"]
+
+
 async def test_only_asks_still_seen_in_this_market_are_active(session):
     lo = await rune_item(session, "lo")
     await store_listings(session, lo.id, [sold(1, [[("ist", 5.0)]], NOW, kind="ask")], NOW)

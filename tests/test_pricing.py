@@ -189,13 +189,20 @@ async def test_an_old_sale_still_ages_out_of_the_window(
     assert (await view(session, item, market, mid_season)).summary.sold_count == 0
 
 
-async def test_a_pasted_ask_has_no_collector_to_confirm_it(
+async def test_only_traderie_prices_reach_the_market_or_its_history(
     session, item, market, make_listing, mid_season
 ):
-    old = NOW - timedelta(hours=7)
-    listing = make_listing("a", 5, kind="ask", source="d2jsp", observed_at=old)
-    await store_listings(session, item.id, [listing], old)
-    assert (await view(session, item, market, mid_season)).summary.ask_count == 1
+    others = [
+        make_listing("jsp", 5, kind="ask", source="d2jsp"),
+        make_listing("d2io", 5, source="diablo2io"),
+    ]
+    await store_listings(session, item.id, [*others, make_listing("t", 7)], NOW)
+    summary = (await view(session, item, market, mid_season)).summary
+    assert (summary.ask_count, summary.sold_count) == (0, 1)
+    wanted = PriceQuery(item.id, market)
+    quotes = await history(session, wanted, Valuation(SEED_RATES), NOW - timedelta(days=1))
+    assert [q.source for q in quotes] == ["traderie"]
+    assert [r.source for r in await recent_listings(session, wanted, NOW)] == ["traderie"]
 
 
 async def test_ethereal_filter_keeps_copies_apart(session, item, market, make_listing, mid_season):

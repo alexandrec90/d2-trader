@@ -35,15 +35,6 @@ class AddItemForm(MarketForm):
     item: str
 
 
-class ImportForm(MarketForm):
-    # "runes" is a rune price list in fg, where each line names its own rune. Not `mode`:
-    # that is the market's softcore or hardcore, and the two would overwrite each other.
-    paste_as: Literal["item", "runes"] = "item"
-    item: str = ""
-    text: str
-    kind: Literal["ask", "bid", "sold"] = "ask"
-
-
 class RuleForm(BaseModel):
     metric: Metric
     direction: Direction

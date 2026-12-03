@@ -48,7 +48,6 @@ async def test_every_page_links_a_tab_icon_that_is_served(client):
     [
         "/",
         "/seasons",
-        "/import",
         "/market",
         "/holdings",
         "/sources",

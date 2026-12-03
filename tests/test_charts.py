@@ -1,10 +1,7 @@
 import json
 from datetime import UTC, date, datetime, timedelta
 
-import pytest
-
 from d2_trader.currency import NO_VALUE
-from d2_trader.forum_gold import FgEstimate
 from d2_trader.trend import PathPoint
 from d2_trader.seasons import Season
 from d2_trader.stats import DayPoint
@@ -12,10 +9,8 @@ from d2_trader.web.charts import (
     Chart,
     Scale,
     daily_medians,
-    fg_per_ist,
     nice_ceiling,
     price_chart,
-    rate_chart,
     rune_chart,
     split_runs,
 )
@@ -128,37 +123,6 @@ def test_the_tooltip_range_uses_one_unit():
     assert data[1]["lines"][2] == "Asks: 1.6 to 2.4 Ber"
 
 
-def estimate_of(ist_per_fg, low=None, high=None, observations=2):
-    return FgEstimate(ist_per_fg, low or ist_per_fg * 0.8, high or ist_per_fg * 1.25, observations)
-
-
-def test_the_fg_rate_is_shown_the_way_traders_say_it():
-    assert fg_per_ist(estimate_of(0.1, 0.08, 0.125)) == pytest.approx((10, 8, 12.5))
-
-
-def test_the_fg_chart_draws_the_rate_its_interval_and_days_with_prices():
-    history = {
-        date(2026, 11, 1): estimate_of(0.1, 0.08, 0.125),
-        date(2026, 11, 2): estimate_of(0.09, 0.08, 0.1, observations=0),
-    }
-    drawn = rate_chart(history, [], now=NOW, title="fg")
-    assert 'class="band"' in drawn.svg
-    assert 'class="line ask"' in drawn.svg
-    assert drawn.svg.count('class="dot sold"') == 1  # Only the day that had prices.
-    rows = json.loads(str(drawn.data))
-    assert rows[0]["lines"] == ["1 Ist = 10 fg", "95% CI 8 to 12.5 fg", "2 rune prices that day"]
-    assert rows[1]["lines"][2] == "no prices that day: estimated"
-
-
-def test_a_runaway_interval_does_not_squash_the_fg_chart():
-    history = {
-        date(2026, 11, 1): estimate_of(0.1),
-        date(2026, 11, 2): estimate_of(0.1, low=0.001),  # A long gap's interval: 1000 fg.
-    }
-    drawn = rate_chart(history, [], now=NOW, title="fg")
-    assert ">20<" in drawn.svg  # Axis scaled to the rate, not to the interval's top.
-
-
 def test_the_estimate_is_drawn_as_a_line_and_band_through_quiet_days():
     path = [
         PathPoint(date(2026, 11, 1), 10, 8, 12, 2),
@@ -172,10 +136,6 @@ def test_the_estimate_is_drawn_as_a_line_and_band_through_quiet_days():
     assert 'class="line sold"' in drawn.svg
     rows = json.loads(str(drawn.data))
     assert rows[0]["lines"][0] == "Estimate: 1 Ber (95%: 0.8 to 1.2 Ber)"
-
-
-def test_one_day_of_fg_is_not_a_chart():
-    assert rate_chart({date(2026, 11, 1): estimate_of(0.1)}, [], now=NOW, title="fg") is None
 
 
 def test_scale_maps_values_inside_the_plot():

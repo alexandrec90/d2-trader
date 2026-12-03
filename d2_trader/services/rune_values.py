@@ -318,6 +318,7 @@ async def active_asks(
         .where(
             func.lower(Item.name).in_(rune_item_names() if names is None else names),
             Listing.market_id.in_(await comparable_market_ids(session, market)),
+            Listing.source == traderie.SOURCE,
             Listing.kind.in_(("ask", "bid")),
             Listing.last_seen_at >= seen_since,
         )
