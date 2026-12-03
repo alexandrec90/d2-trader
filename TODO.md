@@ -30,12 +30,13 @@ because guessing them wrong is worse than leaving them blank.
 - [x] Decide about Traderie: turned on for personal use, 2026-11-07
 - [x] Decide about d2jsp: not used, 2026-11-07. Traderie is the price source; the rune
       price paste and the forum gold rate stay available, unused
-- [x] Remove the dashboard's Import tab, unused, 2026-12-02. The paste parsers in
-      `services/imports.py` and `sources/paste.py` remain, with no caller
+- [x] Remove the dashboard's Import tab, unused, 2026-12-02. Its paste parsers
+      (`services/imports.py`, `sources/paste.py`) were deleted the same day: the
+      structure gate refuses a module nothing imports
 - [x] Show only Traderie's prices on the dashboard, and no forum gold, 2026-12-02
 - [x] Turn off the diablo2.io sales job, 2026-12-02. The catalog and season-banner jobs stay
 - [ ] Decide whether to delete the now-unread code: the fg rate model
-      (`forum_gold.py`, `services/fg_rates.py`) and the paste parsers
+      (`forum_gold.py`, `services/fg_rates.py`)
 
 - [x] Replace the placeholder in `d2_trader/` with something that does the job
 - [x] Delete `tests/test_smoke.py` once real tests exist
