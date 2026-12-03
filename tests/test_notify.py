@@ -50,7 +50,9 @@ async def test_with_a_topic_the_push_goes_through_devkits_sender(monkeypatch):
 
 def test_a_topic_is_the_machines_devkit_setting(monkeypatch):
     monkeypatch.undo()  # conftest's guard replaces the function under test.
-    monkeypatch.setattr(devkit_notify, "setting", lambda name: "t" if name == "DEVKIT_NTFY_TOPIC" else "")
+    monkeypatch.setattr(
+        devkit_notify, "setting", lambda name: "t" if name == "DEVKIT_NTFY_TOPIC" else ""
+    )
     assert topic_configured() is True
     monkeypatch.setattr(devkit_notify, "setting", lambda name: "")
     assert topic_configured() is False
