@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from d2_trader.markets import MarketKey
 from d2_trader.models import Item, SourceRun, Watchlist, utcnow
-from d2_trader.services import collector
+from d2_trader.services import collector, notify
 from d2_trader.services.calendar import load_seasons
 from d2_trader.services.watch import add_watch
 from d2_trader.services.worker import (
@@ -149,6 +149,32 @@ async def test_the_forever_loop_ends_between_ticks_on_a_new_release(
     monkeypatch.setattr("d2_trader.services.worker.tick", fake_tick)
     await run_forever(sessions, settings, lambda: len(ticks) == 2)
     assert ticks == [1, 1]
+
+
+async def test_a_cycle_ends_with_one_push_of_everything_it_stored(
+    monkeypatch, sessions, settings
+):
+    monkeypatch.setattr(notify, "topic_configured", lambda: True)
+    pushes = []
+    monkeypatch.setattr(notify.devkit_notify, "notify", lambda t, b: pushes.append(t) or True)
+
+    async def noisy_tick(sessions_, _settings):
+        async with sessions_() as session, session.begin():
+            for n in range(5):
+                await notify.deliver(session, notify.Message("price", f"k{n}", f"A{n}", "b"))
+
+    async def no_sleep(_seconds):
+        pass
+
+    monkeypatch.setattr("d2_trader.services.worker.asyncio.sleep", no_sleep)
+    monkeypatch.setattr("d2_trader.services.worker.tick", noisy_tick)
+
+    async def quiet_calendar(_session, _now):
+        return 0
+
+    monkeypatch.setattr(collector, "send_season_events", quiet_calendar)
+    await run_forever(sessions, settings, lambda: len(pushes) >= 1)
+    assert pushes == ["5 new alerts"]
 
 
 async def test_a_failed_job_leaves_a_record_behind(sessions, settings):
