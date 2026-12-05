@@ -21,6 +21,7 @@ from d2_trader.db import Sessions
 from d2_trader.models import SourceRun, WatchItem, utcnow
 from d2_trader.services import collector
 from d2_trader.services.calendar import ensure_seed_seasons
+from d2_trader.services.notify import push_queued
 from d2_trader.services.watch import evaluate_all
 from d2_trader.sources.http import RobotsDenied, SourceBlocked
 
@@ -205,4 +206,7 @@ async def run_forever(
         await tick(sessions, settings)
         async with sessions() as session, session.begin():
             await collector.send_season_events(session, utcnow())
+        # Everything this cycle stored goes out as one push, after every job committed.
+        async with sessions() as session, session.begin():
+            await push_queued(session)
         await asyncio.sleep(TICK_SECONDS)
