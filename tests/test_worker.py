@@ -151,9 +151,7 @@ async def test_the_forever_loop_ends_between_ticks_on_a_new_release(
     assert ticks == [1, 1]
 
 
-async def test_a_cycle_ends_with_one_push_of_everything_it_stored(
-    monkeypatch, sessions, settings
-):
+async def test_a_cycle_ends_with_one_push_of_everything_it_stored(monkeypatch, sessions, settings):
     monkeypatch.setattr(notify, "topic_configured", lambda: True)
     pushes = []
     monkeypatch.setattr(notify.devkit_notify, "notify", lambda t, b: pushes.append(t) or True)
