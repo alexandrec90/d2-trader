@@ -120,4 +120,3 @@ async def push_queued(session: AsyncSession, send: Sender | None = None) -> int:
 async def recent_notifications(session: AsyncSession, limit: int = 100) -> list[Notification]:
     query = select(Notification).order_by(Notification.created_at.desc()).limit(limit)
     return list((await session.execute(query)).scalars())
-

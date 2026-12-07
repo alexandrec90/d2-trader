@@ -150,4 +150,3 @@ async def test_the_push_goes_through_devkits_sender(session, with_topic, monkeyp
     await deliver(session, MESSAGE)
     await push_queued(session)
     assert calls == [("Shako: alert reached", "Below 2 Ber.")]
-
