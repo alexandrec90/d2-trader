@@ -74,10 +74,6 @@ function setUpChart(wrap) {
 function setUpPage() {
   setUpItemSearch();
   document.querySelectorAll("[data-chart]").forEach(setUpChart);
-  const enable = document.querySelector("[data-enable-browser-alerts]");
-  if (enable && "Notification" in window && Notification.permission === "default") {
-    enable.hidden = false;
-  }
 }
 
 // Redrawing must never cost the operator what they are doing on the page.
@@ -117,18 +113,6 @@ async function fetchLive() {
   } catch {
     return null;
   }
-}
-
-// The unread badge, and a browser notification for anything new while the tab is open.
-function announce(data, state) {
-  const badge = document.getElementById("unread");
-  badge.textContent = data.count;
-  badge.hidden = data.count === 0;
-  const isNew = data.latest && state.lastNotice !== null && data.latest.id !== state.lastNotice;
-  if (isNew && "Notification" in window && Notification.permission === "granted") {
-    new Notification(data.latest.title, { body: data.latest.body });
-  }
-  state.lastNotice = data.latest ? data.latest.id : (state.lastNotice ?? 0);
 }
 
 async function keepCurrent(data, state) {
@@ -182,13 +166,8 @@ function setUpLive() {
   });
   document.addEventListener("click", markOpened);
   document.addEventListener("auxclick", markOpened);
-  document.addEventListener("click", async (event) => {
-    if (!event.target.closest("[data-enable-browser-alerts]")) return;
-    await Notification.requestPermission();
-    event.target.hidden = true;
-  });
 
-  const state = { shown: null, lastNotice: null, lastRedraw: Date.now() };
+  const state = { shown: null, lastRedraw: Date.now() };
 
   const poll = async () => {
     if (document.hidden) return;
@@ -197,7 +176,6 @@ function setUpLive() {
       showStatus("Offline");
       return;
     }
-    announce(data, state);
     await keepCurrent(data, state);
   };
 
