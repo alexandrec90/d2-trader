@@ -1,4 +1,4 @@
-"""Everything around the watchlists: inbox, calendar, rate pins, source health."""
+"""Everything around the watchlists: live polling, calendar, rate pins, source health."""
 
 import os
 from datetime import UTC, datetime
@@ -14,7 +14,6 @@ from d2_trader.models import utcnow
 from d2_trader.seasons import typical_season_days
 from d2_trader.services.calendar import apply_date, current_state
 from d2_trader.services.live import data_version
-from d2_trader.services.notify import mark_all_read, recent_notifications, unread_count
 from d2_trader.services.rates import clear_manual_rate, load_rates, rate_rows, set_manual_rate
 from d2_trader.services.sources_view import source_health
 from d2_trader.web.pages import get_session, render
@@ -24,30 +23,10 @@ router = APIRouter()
 Db = Annotated[AsyncSession, Depends(get_session)]
 
 
-@router.get("/notifications", response_class=HTMLResponse)
-async def notifications(request: Request, session: Db):
-    return await render(
-        request, session, "notifications.html", items=await recent_notifications(session)
-    )
-
-
-@router.post("/notifications/read")
-async def read_notifications(session: Db):
-    await mark_all_read(session)
-    await session.commit()
-    return redirect("/notifications")
-
-
 @router.get("/api/live")
 async def live(session: Db) -> dict:
-    """What an open page polls: whether to redraw, and what to tell the operator."""
-    latest = await recent_notifications(session, 1)
-    newest = latest[0] if latest and latest[0].read_at is None else None
-    return {
-        "version": await data_version(session),
-        "count": await unread_count(session),
-        "latest": {"id": newest.id, "title": newest.title, "body": newest.body} if newest else None,
-    }
+    """What an open page polls: whether to redraw. Alerts reach the operator as pushes."""
+    return {"version": await data_version(session)}
 
 
 @router.get("/api/release")

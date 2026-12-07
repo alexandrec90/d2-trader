@@ -51,7 +51,6 @@ async def test_every_page_links_a_tab_icon_that_is_served(client):
         "/market",
         "/holdings",
         "/sources",
-        "/notifications",
     ],
 )
 async def test_only_the_open_tab_is_marked_current(client, path):

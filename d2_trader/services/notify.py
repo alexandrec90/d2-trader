@@ -1,12 +1,13 @@
-"""Telling the operator. The dashboard inbox always works; the push goes through devkit.
+"""Telling the operator: a push through devkit, and nothing on the dashboard.
 
 The push is devkit's one sender (`d2_trader/devkit_notify.py`, vendored by the `[notify]`
 gate in `.devkit.toml`): one ntfy topic that reaches the phone and the workstation. The
-topic is the machine's `DEVKIT_NTFY_TOPIC`, never a setting of this app.
+topic is the machine's `DEVKIT_NTFY_TOPIC`, never a setting of this app. Every message is
+still stored, so its key fires it only once.
 
-**One push per worker cycle, however much fired.** `deliver` stores each message in the
-inbox and marks it queued; `push_queued`, at the end of the cycle, sends a single push
-naming the top few and pointing at the dashboard for the rest. A queued row is only ever
+**One push per worker cycle, however much fired.** `deliver` stores each message and
+marks it queued; `push_queued`, at the end of the cycle, sends a single push
+naming the top few and counting the rest. A queued row is only ever
 one a job committed, so a job that rolled back pushes nothing.
 """
 
@@ -14,7 +15,7 @@ import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,7 +43,7 @@ class Message:
 
 
 def topic_configured() -> bool:
-    """Whether this machine has a topic to push to; without one the inbox is the only route."""
+    """Whether this machine has a topic to push to; without one nothing is sent."""
     return bool(devkit_notify.setting(devkit_notify.TOPIC_ENV))
 
 
@@ -54,7 +55,7 @@ def digest(rows: Sequence[Notification], shown: int = DIGEST_SHOWN) -> tuple[str
     """One push's title and body for everything a cycle stored.
 
     A single message goes as itself. More name the top `shown`, by `KIND_RANK` then in
-    the order they fired, and say how many more wait on the dashboard.
+    the order they fired, and say how many more there were.
     """
     if len(rows) == 1:
         return rows[0].title, rows[0].body
@@ -62,15 +63,15 @@ def digest(rows: Sequence[Notification], shown: int = DIGEST_SHOWN) -> tuple[str
     lines = [f"\N{BULLET} {row.title}" for row in ordered[:shown]]
     rest = len(rows) - shown
     if rest > 0:
-        lines.append(f"\N{HORIZONTAL ELLIPSIS}and {rest} more on the dashboard")
+        lines.append(f"\N{HORIZONTAL ELLIPSIS}and {rest} more")
     return f"{len(rows)} new alerts", "\n".join(lines)
 
 
 async def deliver(session: AsyncSession, message: Message) -> bool:
     """Store a message once, queued for this cycle's push when this machine has a topic.
 
-    Returns False if its key was already used. Without a topic the inbox is the only
-    route, and the row records no channel.
+    Returns False if its key was already used. Without a topic nothing is sent, and the
+    row records no channel.
     """
     delivery = {CHANNEL: QUEUED} if topic_configured() else {}
     statement = (
@@ -120,14 +121,3 @@ async def recent_notifications(session: AsyncSession, limit: int = 100) -> list[
     query = select(Notification).order_by(Notification.created_at.desc()).limit(limit)
     return list((await session.execute(query)).scalars())
 
-
-async def unread_count(session: AsyncSession) -> int:
-    query = select(func.count()).select_from(Notification).where(Notification.read_at.is_(None))
-    return (await session.execute(query)).scalar_one()
-
-
-async def mark_all_read(session: AsyncSession) -> None:
-    rows = await session.execute(select(Notification).where(Notification.read_at.is_(None)))
-    now = utcnow()
-    for row in rows.scalars():
-        row.read_at = now
