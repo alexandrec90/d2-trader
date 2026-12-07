@@ -2,7 +2,7 @@
 
 `devkit_notify` reads `DEVKIT_NTFY_TOPIC` from the process environment, and in a Linux
 container that is the only place it can come from: the registry fallback is Windows-only.
-If compose stopped passing it through, every alert would quietly go unsent.
+If compose stopped passing it through, every alert would quietly stay in the Inbox.
 """
 
 from __future__ import annotations

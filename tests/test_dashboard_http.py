@@ -41,7 +41,7 @@ sys.modules["dashboard_tests"] = dashboard_tests
 SPEC.loader.exec_module(dashboard_tests)
 
 # Every tab, then what each page load fetches besides itself.
-PAGES = ["/", "/seasons", "/market", "/holdings", "/sources"]
+PAGES = ["/", "/seasons", "/market", "/holdings", "/sources", "/notifications"]
 FETCHED = ["/static/app.css", "/static/app.js", "/static/favicon.svg", "/api/live"]
 # The tables a collector pass writes, and so holds for the length of one.
 COLLECTOR_TABLES = "listings, source_runs, value_snapshots, currency_rates"
@@ -105,6 +105,8 @@ async def test_an_open_page_polls_and_redraws_over_http(served):
     `X-Live`, whose `<main>` it swaps in."""
     async with httpx.AsyncClient(base_url=served, trust_env=False) as http:
         live = (await http.get("/api/live")).json()
+        assert live["count"] == 0
+        assert live["latest"] is None
         assert "version" in live
         redraw = await http.get("/", headers={"X-Live": "1"})
         assert redraw.status_code == 200

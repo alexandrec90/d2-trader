@@ -11,6 +11,7 @@ from d2_trader.models import (
     Holding,
     Listing,
     ListingVisit,
+    Notification,
     SeasonRow,
     SourceRun,
     Watchlist,
@@ -18,10 +19,11 @@ from d2_trader.models import (
 )
 
 # Each one moves when what a page shows moves: a job finishing, a price arriving, a rule
-# firing (its last-fired time; the alert itself goes out as a push, not to a page), a rate or a date changing, a list or holdings being edited in another tab, or a
+# firing, a rate or a date changing, a list or holdings being edited in another tab, or a
 # listing being opened, which the offer tables mark as seen.
 SIGNALS = (
     func.max(SourceRun.id),
+    func.max(Notification.id),
     func.max(Listing.last_seen_at),
     func.count(Listing.id),
     func.max(AlertRule.last_fired_at),
@@ -41,5 +43,8 @@ SIGNALS = (
 async def data_version(session: AsyncSession) -> str:
     """Changes whenever anything a page could show has changed, and not otherwise."""
     values = [await session.scalar(select(signal)) for signal in SIGNALS]
-    text = "|".join(str(value) for value in values)
+    unread = await session.scalar(
+        select(func.count(Notification.id)).where(Notification.read_at.is_(None))
+    )
+    text = "|".join(str(value) for value in [*values, unread])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
