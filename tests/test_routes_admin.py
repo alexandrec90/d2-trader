@@ -1,11 +1,13 @@
-from d2_trader.models import Item, SourceRun, utcnow
+from d2_trader.models import Item, Notification, SourceRun, utcnow
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import set_manual_rate
 from d2_trader.web import routes_admin
 from d2_trader.web.routes_admin import (
     clear_rate,
+    notifications,
     parse_moment,
     rates_context,
+    read_notifications,
     save_rate,
     save_season,
     seasons_page,
@@ -22,6 +24,8 @@ def test_each_url_reaches_its_handler():
         for method in route.methods
     }
     assert bound == {
+        ("GET", "/notifications"): notifications,
+        ("POST", "/notifications/read"): read_notifications,
         ("GET", "/api/live"): live,
         ("GET", "/api/release"): served_release,
         ("GET", "/seasons"): seasons_page,
@@ -37,23 +41,38 @@ def test_form_times_are_read_as_utc():
     assert parse_moment("") is None
 
 
-async def test_the_inbox_is_gone(client):
-    """Alerts go out as pushes; the dashboard has no inbox page and no unread badge."""
-    assert (await client.get("/notifications")).status_code == 404
-    page = (await client.get("/")).text
-    assert "/notifications" not in page
-    assert 'id="unread"' not in page
+async def test_inbox_empty_state(client):
+    assert "Nothing yet" in (await client.get("/notifications")).text
 
 
-async def test_live_api_says_only_whether_to_redraw(client):
-    assert set((await client.get("/api/live")).json()) == {"version"}
+async def seed_notification(sessions):
+    async with sessions() as session, session.begin():
+        session.add(
+            Notification(
+                kind="price", dedupe_key="k", title="Shako: alert reached", body="b", delivery={}
+            )
+        )
+
+
+async def test_inbox_lists_and_clears(client, sessions):
+    await seed_notification(sessions)
+    assert "Shako: alert reached" in (await client.get("/notifications")).text
+    assert (await client.get("/api/live")).json()["count"] == 1
+    await client.post("/notifications/read")
+    after = (await client.get("/api/live")).json()
+    assert (after["count"], after["latest"]) == (0, None)
+
+
+async def test_live_api_names_the_latest(client, sessions):
+    await seed_notification(sessions)
+    latest = (await client.get("/api/live")).json()["latest"]
+    assert latest["title"] == "Shako: alert reached"
 
 
 async def test_live_version_moves_when_data_does(client, sessions):
     before = (await client.get("/api/live")).json()["version"]
     assert (await client.get("/api/live")).json()["version"] == before
-    async with sessions() as session, session.begin():
-        session.add(SourceRun(job="seasons", status="ok"))
+    await seed_notification(sessions)
     assert (await client.get("/api/live")).json()["version"] != before
 
 
