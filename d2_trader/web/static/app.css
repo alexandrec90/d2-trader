@@ -63,10 +63,6 @@ nav a:hover { color: var(--ink); }
 .top nav a { border-bottom: 2px solid transparent; }
 .top nav a[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .live { margin-left: auto; color: var(--ink-3); font-size: 12px; }
-.badge {
-  display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px;
-  background: var(--accent); color: var(--surface); font-size: 12px; text-align: center;
-}
 
 main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 8px; display: grid; gap: 16px; }
 main > * { min-width: 0; }
@@ -165,15 +161,10 @@ button.quiet {
 summary { color: var(--ink-2); cursor: pointer; font-size: 13px; }
 details[open] summary { margin-bottom: 10px; }
 
-.rules, .inbox { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .rules li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rules li > div { flex: 1 1 280px; display: grid; }
 .rules li.off { opacity: .55; }
-.inbox li { display: flex; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.inbox li:last-child { border-bottom: 0; }
-.inbox li.unread strong { color: var(--accent); }
-.inbox p { margin: 2px 0; }
-.inbox .tag { align-self: flex-start; }
 dl.plain { display: grid; gap: 10px; margin: 0; }
 dl.plain dt { font-weight: 600; }
 dl.plain dd { margin: 0; color: var(--ink-2); }

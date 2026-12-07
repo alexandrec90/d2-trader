@@ -68,10 +68,13 @@ async def test_each_request_gets_a_working_session(sessions):
 
 
 async def test_render_passes_flash_messages_to_the_page(sessions, client):
-    request = fake_request(sessions, b"error=nope")
+    # The flash lives in the layout, so render the layout itself: a page template here
+    # ties the test to that page, and removing the Inbox's page once broke it.
+    request = fake_request(sessions, b"error=nope&message=saved")
     async with sessions() as session:
-        response = await render(request, session, "notifications.html", items=[])
+        response = await render(request, session, "base.html")
     assert b"nope" in response.body
+    assert b"saved" in response.body
 
 
 def test_future_and_past_read_differently():

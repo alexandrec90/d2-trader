@@ -9,12 +9,10 @@ from d2_trader.services.notify import (
     Message,
     deliver,
     digest,
-    mark_all_read,
     push_queued,
     queued,
     recent_notifications,
     topic_configured,
-    unread_count,
 )
 
 MESSAGE = Message("price", "key-1", "Shako: alert reached", "Below 2 Ber.", "/watch/1")
@@ -66,7 +64,7 @@ def test_many_messages_name_the_top_three_and_count_the_rest():
         "\N{BULLET} Alert 1",
         "\N{BULLET} Alert 2",
         "\N{BULLET} Alert 3",
-        "\N{HORIZONTAL ELLIPSIS}and 4 more on the dashboard",
+        "\N{HORIZONTAL ELLIPSIS}and 4 more",
     ]
 
 
@@ -104,7 +102,7 @@ async def test_the_same_key_is_only_ever_stored_once(session, with_topic):
     assert len(await queued(session)) == 1
 
 
-async def test_an_inbox_only_delivery_records_no_channel_and_queues_nothing(session):
+async def test_a_delivery_with_no_topic_records_no_channel_and_queues_nothing(session):
     await deliver(session, MESSAGE)
     [stored] = await recent_notifications(session)
     assert stored.delivery == {}
@@ -119,7 +117,7 @@ async def test_a_cycle_of_many_messages_is_one_push(session, with_topic):
     assert len(calls) == 1
     title, body = calls[0]
     assert title == "5 new alerts"
-    assert body.endswith("and 2 more on the dashboard")
+    assert body.endswith("and 2 more")
     rows = await recent_notifications(session)
     assert {r.delivery[CHANNEL] for r in rows} == {"sent"}
 
@@ -152,11 +150,3 @@ async def test_the_push_goes_through_devkits_sender(session, with_topic, monkeyp
     await deliver(session, MESSAGE)
     await push_queued(session)
     assert calls == [("Shako: alert reached", "Below 2 Ber.")]
-
-
-async def test_read_state_tracks_the_inbox(session):
-    await deliver(session, MESSAGE)
-    assert await unread_count(session) == 1
-    await mark_all_read(session)
-    await session.flush()
-    assert await unread_count(session) == 0

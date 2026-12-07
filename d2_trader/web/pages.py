@@ -15,7 +15,6 @@ from d2_trader.currency import display_name, format_like, format_range, format_v
 from d2_trader.markets import GAME_VERSIONS, MODES, PLATFORMS, VERSION_LABELS, MarketKey
 from d2_trader.models import utcnow
 from d2_trader.seasons import Phase
-from d2_trader.services.notify import unread_count
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
@@ -61,7 +60,6 @@ async def render(
         request,
         name,
         {
-            "unread": await unread_count(session),
             "now": utcnow(),
             "phase_labels": PHASE_LABELS,
             "platforms": PLATFORMS,

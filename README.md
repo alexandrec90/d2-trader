@@ -233,14 +233,13 @@ range. Ethereal and non-ethereal copies can be separated per watch.
 
 ## Notifications
 
-The dashboard's Inbox always works, and the Inbox page can turn on browser notifications
-for while a tab is open. Notifications are also pushed through devkit's shared sender
-(`d2_trader/devkit_notify.py`, vendored), which reaches the phone and the workstation, at
-most once per worker cycle: one push names the top three (your rules first, then deals,
-then terror zones and the calendar) and says how many more are in the Inbox. It
+Notifications are pushed through devkit's shared sender (`d2_trader/devkit_notify.py`,
+vendored), which reaches the phone and the workstation, at most once per worker cycle: one
+push names the top three (your rules first, then deals, then terror zones and the
+calendar) and says how many more fired. The dashboard has no inbox of its own. It
 uses the PC's `DEVKIT_NTFY_TOPIC` user variable, which `docker-compose.yml` passes into the
-containers; this app has no channel settings of its own. With no topic set, notifications
-stay in the Inbox. A rule fires once per crossing, rearms when the price moves
+containers; this app has no channel settings of its own. With no topic set, nothing is
+sent. A rule fires once per crossing, rearms when the price moves
 3% back past the line, and honours a quiet period you choose.
 
 **Rune deals** need no watch. After each rates run, every open offer of Mal or higher
