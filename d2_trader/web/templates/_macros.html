@@ -31,7 +31,7 @@
    the cheapest of several "or" prices is marked with its value in Ist: the one an ask's
    discount is measured by. #}
 {% macro listing_price(listing, each=False, rates=None) -%}
-{% set best = cheapest_alternative(listing.alternatives, rates) %}
+{% set best = cheapest_alternative(listing.alternatives, rates) -%}
 {% for alternative in listing.alternatives %}{% if not loop.first %} <span class="muted">or</span> {% endif %}{% if best and best[0] == loop.index0 %}<strong class="cheapest" title="The cheapest price: what the offer is valued at">{{ lots(alternative) }}</strong> <span class="muted">({{ "%.3g" | format(best[1]) }} Ist)</span>{% else %}{{ lots(alternative) }}{% endif %}{% endfor %}{% if listing.quantity > 1 %} <span class="muted">{% if each %}each, read as per unit · {{ listing.quantity }} listed{% else %}for {{ listing.quantity }}{% endif %}</span>{% endif %}
 {%- endmacro %}
 
