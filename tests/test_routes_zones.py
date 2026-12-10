@@ -47,6 +47,16 @@ async def test_every_zone_is_listed_with_the_picked_ones_ticked(client):
     assert "5 of " in page and "US Eastern" in page
 
 
+async def test_each_zone_is_a_toggle_chip_with_no_box_drawn(client):
+    """The checkbox stays inside each chip for the form and the keyboard, but the chip is
+    what is seen and clicked, lit when watched."""
+    page = (await client.get("/terror-zones")).text
+    assert page.count('<label class="zone-chip"><input type="checkbox"') == len(ZONES)
+    css = (await client.get("/static/app.css")).text
+    assert ".zone-chip input { position: absolute; opacity: 0;" in css
+    assert ".zone-chip:has(input:checked)" in css
+
+
 async def test_saving_the_form_replaces_the_picks(client, sessions):
     reply = await client.post("/terror-zones", data={"zone": ["cow-level", "tristram"]})
     assert reply.status_code == 303
