@@ -3,7 +3,7 @@
 {% block content %}
 <section class="page-head">
   <h1>Terror zones</h1>
-  <p class="muted">Tick the zones you want a notification for: one when a ticked zone is next, and one when it is up, with times in US Eastern.</p>
+  <p class="muted">Click the zones you want a notification for, then Save: one when a lit zone is next, and one when it is up, with times in US Eastern.</p>
 </section>
 
 <section class="card">
@@ -16,9 +16,11 @@
       {% for act, zones in acts %}
       <fieldset>
         <legend>Act {{ act }}</legend>
+        <div class="zone-chips">
         {% for zone in zones %}
-        <label><input type="checkbox" name="zone" value="{{ zone.key }}"{% if zone.key in watched %} checked{% endif %}> {{ zone.name }}</label>
+        <label class="zone-chip"><input type="checkbox" name="zone" value="{{ zone.key }}"{% if zone.key in watched %} checked{% endif %}>{{ zone.name }}</label>
         {% endfor %}
+        </div>
       </fieldset>
       {% endfor %}
     </div>
