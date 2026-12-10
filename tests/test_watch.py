@@ -158,9 +158,7 @@ async def test_a_rule_watching_a_rise_ignores_the_holdings(
     assert await evaluate_all(session, settings, NOW) == 1
 
 
-async def test_a_budget_never_makes_a_rule_with_no_price_fire(
-    session, watch, mid_season, settings
-):
+async def test_a_budget_never_makes_a_rule_with_no_price_fire(session, watch, mid_season, settings):
     rule = rule_on(watch)
     session.add(rule)
     await session.flush()

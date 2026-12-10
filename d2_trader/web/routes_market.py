@@ -205,9 +205,7 @@ def check_deal(
         return None, str(error)
 
 
-def chosen_offers(
-    ranked: RuneAsks | None, held: Mapping[str, int]
-) -> tuple[list[Ask], list[Ask]]:
+def chosen_offers(ranked: RuneAsks | None, held: Mapping[str, int]) -> tuple[list[Ask], list[Ask]]:
     """The picked item's offers as the page lists them: the cheapest `held` can take, then
     the cheapest of the rest. With nothing held, only the cheapest, as the second list."""
     if ranked is None:

@@ -43,9 +43,7 @@ ZONES: tuple[Zone, ...] = (
         ("Burial Grounds", "The Crypt", "Mausoleum"),
     ),
     Zone("stony-field", 1, "Stony Field", ("Stony Field",)),
-    Zone(
-        "dark-wood", 1, "Dark Wood and Underground Passage", ("Dark Wood", "Underground Passage")
-    ),
+    Zone("dark-wood", 1, "Dark Wood and Underground Passage", ("Dark Wood", "Underground Passage")),
     Zone("black-marsh", 1, "Black Marsh and The Hole", ("Black Marsh", "The Hole")),
     Zone("forgotten-tower", 1, "The Forgotten Tower", ("Forgotten Tower", "Tower Cellar")),
     Zone("jail", 1, "Jail and Barracks", ("Jail", "Barracks")),
@@ -68,7 +66,9 @@ ZONES: tuple[Zone, ...] = (
     Zone("tal-rasha", 2, "Tal Rasha's Tombs and Chamber", ("Tal Rasha",)),
     Zone("spider-forest", 3, "Spider Forest and Spider Cavern", ("Spider Forest", "Spider Cavern")),
     Zone("great-marsh", 3, "Great Marsh", ("Great Marsh",)),
-    Zone("flayer-jungle", 3, "Flayer Jungle and Flayer Dungeon", ("Flayer Jungle", "Flayer Dungeon")),
+    Zone(
+        "flayer-jungle", 3, "Flayer Jungle and Flayer Dungeon", ("Flayer Jungle", "Flayer Dungeon")
+    ),
     Zone(
         "kurast-bazaar",
         3,
@@ -97,7 +97,10 @@ ZONES: tuple[Zone, ...] = (
         ("Bloody Foothills", "Frigid Highlands", "Abaddon"),
     ),
     Zone(
-        "arreat-plateau", 5, "Arreat Plateau and Pit of Acheron", ("Arreat Plateau", "Pit of Acheron")
+        "arreat-plateau",
+        5,
+        "Arreat Plateau and Pit of Acheron",
+        ("Arreat Plateau", "Pit of Acheron"),
     ),
     Zone(
         "crystalline-passage",
@@ -111,7 +114,9 @@ ZONES: tuple[Zone, ...] = (
         "Nihlathak's Temple and Temple Halls",
         ("Nihlathak", "Halls of Anguish", "Halls of Pain", "Halls of Vaught"),
     ),
-    Zone("glacial-trail", 5, "Glacial Trail and Drifter Cavern", ("Glacial Trail", "Drifter Cavern")),
+    Zone(
+        "glacial-trail", 5, "Glacial Trail and Drifter Cavern", ("Glacial Trail", "Drifter Cavern")
+    ),
     Zone(
         "ancients-way",
         5,

@@ -418,7 +418,9 @@ async def test_a_rune_on_sale_for_a_good_is_ranked_under_that_rune(client, sessi
 
 
 def offers(*values):
-    return RuneAsks([Ask(Listing(alternatives=[[["ist", v]]], quantity=1), v) for v in values], 0, None)
+    return RuneAsks(
+        [Ask(Listing(alternatives=[[["ist", v]]], quantity=1), v) for v in values], 0, None
+    )
 
 
 def test_with_nothing_held_the_cheapest_ten_are_the_only_list():
