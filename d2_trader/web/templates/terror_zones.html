@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Terror zones · D2 Trader{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>Terror zones</h1>
+  <p class="muted">Tick the zones you want a notification for: one when a ticked zone is next, and one when it is up, with times in US Eastern.</p>
+</section>
+
+<section class="card">
+  <h2>Watched zones · {{ watched | length }} of {{ total }}</h2>
+  {% if not enabled %}
+    <p class="flash error" role="alert">Terror zones are switched off: set <code>TERROR_ZONES_ENABLED=true</code> to be notified.</p>
+  {% endif %}
+  <form method="post" action="/terror-zones">
+    <div class="zone-acts">
+      {% for act, zones in acts %}
+      <fieldset>
+        <legend>Act {{ act }}</legend>
+        {% for zone in zones %}
+        <label><input type="checkbox" name="zone" value="{{ zone.key }}"{% if zone.key in watched %} checked{% endif %}> {{ zone.name }}</label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+    </div>
+    <button type="submit">Save</button>
+  </form>
+  <p class="muted">Zones as reported by the <a href="https://d2runewizard.com/terror-zone-tracker" rel="noreferrer">d2runewizard.com tracker</a>, checked every {{ poll_minutes }} minutes.</p>
+</section>
+{% endblock %}

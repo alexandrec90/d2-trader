@@ -73,7 +73,8 @@ prices by hand; it went unused and was removed on 2026-12-02.
 offered for integrations ([fair use](https://d2runewizard.com/integration)): link back
 to the tracker wherever the data shows (the footer does), poll no faster than its cache,
 keep the data in this app. Its zones are player reports, so a wrong or late "next" is
-possible. A zone in `TERROR_ZONE_WATCH` sends a notification when it is next or up. Two
+possible. A zone ticked on the **Terror zones** page sends a notification when it is next
+or up, its times on US Eastern time (EST, or EDT in summer). Two
 alternatives were ruled out. d2emu.com's Terms forbid scraping and API use without
 permission, and its page encodes zone names against bots. And the rotation computed from
 the game's `desecratedzones.json` is the offline plan: online servers use another seed,
@@ -179,7 +180,10 @@ than it is worth today**, from sellers ("Ber for 11 Ist") and buyers ("wants 11 
 a Ber") alike, deepest discount first; measured goods may make up either side. The
 **Holdings** tab records a count per rune and good of what you hold, saved per market (a
 ladder stash is not a non-ladder one); once saved, the discounts keep only the offers
-those holdings can pay for, with a link to show every one. The page also holds the deal
+those holdings can pay for, with a link to show every one. A picked rune or currency
+lists the 10 cheapest offers those holdings can pay for, then the 10 cheapest of the
+rest, affordable or not, none twice. An offer with several "or" prices marks the
+cheapest, the one its discount is measured by, with its value in Ist. The page also holds the deal
 checker and the rates (below). The old Runes, Trade up, Currencies and Rates addresses
 redirect to it.
 An offer's link opens its listing through the dashboard, which remembers the visit: an
@@ -248,6 +252,13 @@ one notification, in every measured market, linking to the offer. It is valued e
 the Market page values it: asks and bids alike, your own left out, bait never counted. An
 offer is announced once, and again only if its poster edits it. Ladder deals pause
 between seasons. `RUNE_DEALS_ENABLED=false` turns them off.
+
+**Item notifications are for what you can afford.** Once a market has saved holdings, a
+rune deal or watch deal is sent only if those holdings can pay one of its prices outright,
+and an "at or below" rule alert only if they are worth, in Ist, at least the price it
+reached; a rule held back this way stays armed. An "at or above" rule is about selling,
+so it is never held back. A market with no holdings saved sends them all, as the
+Market page lists every discount until holdings are saved.
 
 **Watch deals** need no rule. After each price run, every open Traderie ask on a watched
 item at least 10% under its "Estimated price" (`WATCH_DEAL_DISCOUNT`) sends one

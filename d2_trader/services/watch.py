@@ -1,6 +1,6 @@
 """Watchlists and their alert rules, and judging those rules against the market."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -20,6 +20,7 @@ from d2_trader.seasons import SeasonState
 from d2_trader.services.calendar import current_state, load_seasons
 from d2_trader.services.catalog import get_or_create_market, market_key
 from d2_trader.services.fg_rates import valuation_for
+from d2_trader.services.holdings import can_pay_any, held_value, load_holdings
 from d2_trader.services.notify import Message, deliver
 from d2_trader.services.pricing import Freshness, MarketView, PriceQuery, market_view
 
@@ -134,15 +135,28 @@ def alert_message(
 
 
 async def judge_rule(
-    rule: AlertRule, view: MarketView, rates: dict[str, float], now: datetime
+    rule: AlertRule,
+    view: MarketView,
+    rates: dict[str, float],
+    now: datetime,
+    budget: float | None = None,
 ) -> tuple[Decision, float | None]:
-    """Decide one rule and update its stored state. Sending is the caller's business."""
+    """Decide one rule and update its stored state. Sending is the caller's business.
+
+    `budget` is what the holdings are worth in Ist, None when none are saved. A buying
+    rule ("at or below") that would fire at a price over it does not, and stays armed to
+    fire once it is affordable. A rule watching a price rise is about selling, so a
+    budget has nothing to say about it.
+    """
     threshold = threshold_in_ist(rule, rates)
     if threshold is None:
         rule.last_reason = f"no rate for {rule.threshold_currency}"
         return Decision(False, rule.armed, rule.last_reason), None
     value = view.summary.metric(rule.metric)
     decision = evaluate(_rule_state(rule, threshold), value, now, view.window.closed)
+    buying = rule.direction == "at_or_below"
+    if decision.fire and buying and value is not None and budget is not None and value > budget:
+        decision = Decision(False, True, "reached, but more than your holdings are worth")
     rule.armed = decision.armed
     rule.last_reason = decision.reason
     if decision.fire:
@@ -213,11 +227,13 @@ async def send_watch_deals(
     watch: WatchItem,
     view: MarketView,
     rates: dict[str, float],
+    held: Mapping[str, int] | None = None,
 ) -> int:
     """Notify each new deal on one watch. Returns how many were sent.
 
     A closed ladder market has only last season's leftovers, which would look like
-    bargains, so it sends nothing; nor does an offer the operator posted.
+    bargains, so it sends nothing; nor does an offer the operator posted. Given saved
+    holdings, nor does an offer they cannot pay any price of.
     """
     if not settings.watch_deals_enabled or view.window.closed:
         return 0
@@ -226,8 +242,11 @@ async def send_watch_deals(
     mine = not_mine([("", listing) for listing, _ in view.open_asks], settings.traderie_username)
     theirs = {listing.id for _, listing in mine}
     asks = [(listing, value) for listing, value in view.open_asks if listing.id in theirs]
+    deals = watch_deals(asks, sold, estimate, settings.watch_deal_discount)
+    if held:  # After the bait check, which needs every ask, affordable or not.
+        deals = [d for d in deals if can_pay_any(d.listing.alternatives, held)]
     sent = 0
-    for deal in watch_deals(asks, sold, estimate, settings.watch_deal_discount):
+    for deal in deals:
         sent += await deliver(session, deal_message(watch, deal, rates))
     return sent
 
@@ -238,6 +257,7 @@ async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime)
     Returns how many notifications went out.
     """
     state, _ = await current_state(session, now)
+    holdings: dict[MarketKey, dict[str, int]] = {}
     fired = 0
     for watch in await enabled_watches(session):
         rules = [r for r in watch.rules if r.enabled]
@@ -245,10 +265,16 @@ async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime)
             continue
         view, valuation = await view_for(session, watch, state, now, settings)
         rates = valuation.rates
+        market = market_key(watch.market)
+        if market not in holdings:
+            holdings[market] = await load_holdings(session, market)
+        held = holdings[market]
+        # Nothing saved for the market means no filter, as on the Market page.
+        budget = held_value(held, rates) if held else None
         for rule in rules:
-            decision, value = await judge_rule(rule, view, rates, now)
+            decision, value = await judge_rule(rule, view, rates, now, budget)
             if decision.fire and value is not None:
                 await deliver(session, alert_message(watch, rule, view, value, rates, now))
                 fired += 1
-        fired += await send_watch_deals(session, settings, watch, view, rates)
+        fired += await send_watch_deals(session, settings, watch, view, rates, held)
     return fired

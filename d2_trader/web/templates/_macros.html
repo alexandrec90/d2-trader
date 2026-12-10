@@ -27,9 +27,12 @@
 </section>
 {% endmacro %}
 
-{# `each`: the price is read as each one's, not the lot's (`priced_each`). #}
-{% macro listing_price(listing, each=False) -%}
-{% for alternative in listing.alternatives %}{% if not loop.first %} <span class="muted">or</span> {% endif %}{% for lot in alternative %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %}{% endfor %}{% if listing.quantity > 1 %} <span class="muted">{% if each %}each, read as per unit · {{ listing.quantity }} listed{% else %}for {{ listing.quantity }}{% endif %}</span>{% endif %}
+{# `each`: the price is read as each one's, not the lot's (`priced_each`). Given `rates`,
+   the cheapest of several "or" prices is marked with its value in Ist: the one an ask's
+   discount is measured by. #}
+{% macro listing_price(listing, each=False, rates=None) -%}
+{% set best = cheapest_alternative(listing.alternatives, rates) %}
+{% for alternative in listing.alternatives %}{% if not loop.first %} <span class="muted">or</span> {% endif %}{% if best and best[0] == loop.index0 %}<strong class="cheapest" title="The cheapest price: what the offer is valued at">{{ lots(alternative) }}</strong> <span class="muted">({{ "%.3g" | format(best[1]) }} Ist)</span>{% else %}{{ lots(alternative) }}{% endif %}{% endfor %}{% if listing.quantity > 1 %} <span class="muted">{% if each %}each, read as per unit · {{ listing.quantity }} listed{% else %}for {{ listing.quantity }}{% endif %}</span>{% endif %}
 {%- endmacro %}
 
 {% macro lots(alternative) -%}
@@ -37,7 +40,7 @@
 {%- endmacro %}
 
 {% macro offer_price(ask) -%}
-{% if ask.wanted %}{{ ask.listing.quantity }} {{ currency_name(ask.wanted) }} for {% for lot in ask.offered %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %} <span class="muted">(they want)</span>{% else %}{{ listing_price(ask.listing, ask.each) }}{% endif %}
+{% if ask.wanted %}{{ ask.listing.quantity }} {{ currency_name(ask.wanted) }} for {% for lot in ask.offered %}{% if not loop.first %} + {% endif %}{{ "%g" | format(lot[1]) }} {{ currency_name(lot[0]) }}{% endfor %} <span class="muted">(they want)</span>{% else %}{{ listing_price(ask.listing, ask.each, offer_rates) }}{% endif %}
 {%- endmacro %}
 
 {# A link to a listing's own page, through the dashboard so the visit is remembered, and
@@ -50,13 +53,13 @@
 {% if listing.url and listing.url in (visited or ()) %} class="visited"{% endif %}
 {%- endmacro %}
 
-{% macro offers_table(a, estimate, every) %}
-{% if a and a.cheapest %}
+{# `rows`: the offers to list, cheapest first; `caption` says which they are. #}
+{% macro offers_table(rows, estimate, caption) %}
 <div class="scroll"><table class="asks">
-  <caption class="muted">Cheapest {{ a.cheapest | length }} offers, as of {{ humanize(a.seen_at, now) }}{% if a.hidden %} · {{ a.hidden }} bait-priced hidden{% endif %}</caption>
+  <caption class="muted">{{ caption }}</caption>
   <thead><tr><th>You pay</th><th class="num">Ist each</th><th class="num">vs estimate</th><th>Listed</th></tr></thead>
   <tbody>
-    {% for ask in a.cheapest %}
+    {% for ask in rows %}
     <tr{{ visited_class(ask.listing) }}>
       <td>{% call offer_link(ask.listing) %}{{ offer_price(ask) }}{% endcall %}</td>
       <td class="num">{{ "%.3g" | format(ask.value) }}</td>
@@ -66,9 +69,6 @@
     {% endfor %}
   </tbody>
 </table></div>
-{% else %}
-  <p class="muted">No open offers seen in the last {{ every }}.</p>
-{% endif %}
 {% endmacro %}
 
 {% macro market_fields(key) %}

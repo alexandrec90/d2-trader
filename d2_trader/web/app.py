@@ -16,6 +16,7 @@ from d2_trader.web import (
     routes_listings,
     routes_market,
     routes_watch,
+    routes_zones,
 )
 
 HERE = Path(__file__).parent
@@ -40,4 +41,5 @@ def create_app(sessions: Sessions | None = None, settings: Settings | None = Non
     app.include_router(routes_market.router)
     app.include_router(routes_holdings.router)
     app.include_router(routes_listings.router)
+    app.include_router(routes_zones.router)
     return app

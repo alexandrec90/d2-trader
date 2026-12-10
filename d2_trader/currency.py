@@ -151,6 +151,27 @@ def unit_value(
     return best / max(lot_size, 1)
 
 
+def cheapest_alternative(
+    alternatives: list[Alternative], rates: Mapping[str, float] | None
+) -> tuple[int, float] | None:
+    """Of several "or" prices, the cheapest one's index and its value in Ist.
+
+    What a seller's ask is valued at, so a page can mark which price a discount means.
+    None for a single price, or when none can be valued.
+    """
+    if not rates or len(alternatives) < 2:
+        return None
+    valued = [
+        (value, index)
+        for index, alternative in enumerate(alternatives)
+        if (value := alternative_value(alternative, rates)) is not None
+    ]
+    if not valued:
+        return None
+    value, index = min(valued)
+    return index, value
+
+
 def format_value(value: float | None, rates: Mapping[str, float]) -> str:
     """A value in the largest rune it reaches: '2.4 Ber', not '30 Ist'."""
     if value is None:

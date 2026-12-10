@@ -34,6 +34,7 @@ from d2_trader.rune_model import RuneFit, Trade, fit_runes, trade_from
 from d2_trader.seasons import Season, reset_days, season_floor, season_state
 from d2_trader.services.catalog import comparable_market_ids, get_item_by_name, market_key
 from d2_trader.services.fg_rates import rune_item_names
+from d2_trader.services.holdings import can_pay_any
 from d2_trader.sources import traderie
 from d2_trader.stats import drop_outliers
 
@@ -226,6 +227,24 @@ def rank_asks(
         seen = max(a.listing.last_seen_at for a in asks)
         ranked[rune] = RuneAsks(honest[:limit], len(asks) - len(honest), seen)
     return ranked
+
+
+def ask_affordable(ask: Ask, held: Mapping[str, int]) -> bool:
+    """Whether `held` can take this offer: pay one of a seller's prices outright, or hand a
+    buyer the runes they want."""
+    if ask.wanted:
+        return held.get(ask.wanted, 0) >= max(ask.listing.quantity, 1)
+    return can_pay_any(ask.listing.alternatives, held)
+
+
+def split_affordable(
+    asks: Sequence[Ask], held: Mapping[str, int], limit: int = CHEAPEST
+) -> tuple[list[Ask], list[Ask]]:
+    """The `limit` cheapest offers `held` can take, then the `limit` cheapest of the rest,
+    affordable or not, none listed twice. `asks` is cheapest first, as `rank_asks` gives."""
+    affordable = [a for a in asks if ask_affordable(a, held)][:limit]
+    taken = {id(a) for a in affordable}
+    return affordable, [a for a in asks if id(a) not in taken][:limit]
 
 
 # The runes worth hunting a bargain on: Mal and above, the mid and high runes.

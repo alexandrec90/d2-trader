@@ -21,7 +21,7 @@ from d2_trader.services.offers import not_mine, open_offers, valuation_rates
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rates import set_manual_rate
 from d2_trader.services.calendar import current_state
-from d2_trader.services.rune_values import measured_markets, rune_item
+from d2_trader.services.rune_values import Ask, RuneAsks, measured_markets, rune_item
 from d2_trader.services.snapshots import save_snapshot
 from d2_trader.sources.types import ParsedListing
 from d2_trader.web import routes_market
@@ -32,6 +32,7 @@ from d2_trader.web.routes_market import (
     Series,
     ValueGroup,
     check_deal,
+    chosen_offers,
     estimates,
     hours_label,
     market_page,
@@ -411,6 +412,81 @@ async def test_a_rune_on_sale_for_a_good_is_ranked_under_that_rune(client, sessi
         await session.commit()
     page = (await client.get("/market?item=ist")).text
     assert "18 Deep Worldstone Shard" in page and "-10%" in page
+
+
+# --- the picked item's offers, affordable first ---------------------------------------------
+
+
+def offers(*values):
+    return RuneAsks([Ask(Listing(alternatives=[[["ist", v]]], quantity=1), v) for v in values], 0, None)
+
+
+def test_with_nothing_held_the_cheapest_ten_are_the_only_list():
+    affordable, others = chosen_offers(offers(*range(1, 15)), {})
+    assert affordable == [] and [a.value for a in others] == list(range(1, 11))
+
+
+def test_with_holdings_the_affordable_ten_come_first_then_ten_more():
+    affordable, others = chosen_offers(offers(*range(1, 30)), {"ist": 12})
+    assert [a.value for a in affordable] == list(range(1, 11))
+    assert [a.value for a in others] == list(range(11, 21))
+
+
+def test_an_item_with_no_offers_lists_nothing():
+    assert chosen_offers(None, {"ist": 5}) == ([], [])
+
+
+def offer_tables(page):
+    """Each offers table of the detail card: its caption, and the prices it lists."""
+    tables = re.findall(r'<table class="asks">(.*?)</table>', page, flags=re.S)
+    return [
+        (re.search(r"<caption[^>]*>([^<]*)", t).group(1), re.findall(r"<td>([\d.]+ Ist)</td>", t))
+        for t in tables
+    ]
+
+
+async def store_lo_asks(sessions, prices):
+    now = utcnow()
+    asks = [
+        ParsedListing("traderie", f"a{n}", "ask", MarketKey(), [[("ist", v)]], now)
+        for n, v in enumerate(prices)
+    ]
+    await store_lo_sales(sessions, asks)
+
+
+async def test_with_holdings_the_cheapest_affordable_offers_are_listed_first(client, sessions):
+    await store_lo_asks(sessions, [5.0, 5.5, 6.0, 6.5, 7.0])
+    await hold(sessions, {"ist": 6})
+    page = (await client.get("/market?item=lo")).text
+    [(mine, affordable), (rest, others)] = offer_tables(page)
+    assert mine.startswith("Cheapest 3 your holdings can pay for")
+    assert affordable == ["5 Ist", "5.5 Ist", "6 Ist"]
+    assert rest.startswith("Cheapest 2 others, affordable or not")
+    assert others == ["6.5 Ist", "7 Ist"]
+
+
+async def test_holdings_too_small_for_any_offer_list_the_cheapest_all_the_same(client, sessions):
+    await store_lo_asks(sessions, [5.0, 5.5])
+    await hold(sessions, {"ist": 1})
+    page = (await client.get("/market?item=lo")).text
+    assert "No open offer can be paid from your saved" in page
+    [(rest, others)] = offer_tables(page)
+    assert rest.startswith("Cheapest 2 others") and others == ["5 Ist", "5.5 Ist"]
+
+
+async def test_the_cheapest_of_several_prices_is_marked_with_its_value(client, sessions):
+    """A Lo for "1 Ber or 6 Ist": the Ist is what the discount is measured by."""
+    now = utcnow()
+    either = ParsedListing(
+        "traderie", "either", "ask", MarketKey(), [[("ber", 1.0)], [("ist", 6.0)]], now
+    )
+    await store_lo_sales(sessions, [either])
+    page = (await client.get("/market?item=lo")).text
+    assert re.search(
+        r'1 Ber <span class="muted">or</span> <strong class="cheapest"[^>]*>6 Ist</strong> '
+        r'<span class="muted">\(6 Ist\)</span>',
+        page,
+    )
 
 
 # --- affordable discounts --------------------------------------------------------------

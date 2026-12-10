@@ -30,6 +30,7 @@ from d2_trader.services.rates import load_rates, rate_rows
 from d2_trader.services.rune_values import fit_market
 from d2_trader.services.snapshots import goods_fit_to_json, load_snapshot
 from d2_trader.services.watch import add_watch, enabled_watches
+from d2_trader.services.zone_watch import save_watched_zones
 from d2_trader.sources.diablo2io import CATEGORIES
 from d2_trader.sources.http import SourceBlocked
 
@@ -441,10 +442,19 @@ async def test_unwatched_terror_zones_send_nothing(session, settings):
     assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 0
 
 
-async def test_the_terror_zone_watch_list_comes_from_settings(session, settings):
-    only_cows = settings.model_copy(update={"terror_zone_watch": "Moo Moo Farm"})
+async def test_the_terror_zones_watched_are_the_ones_picked_on_the_page(session, settings):
+    await save_watched_zones(session, {"cow-level"})
     reply = tracker("Travincal", "Moo Moo Farm")
-    assert await collector.watch_terror_zones(session, only_cows, TZ_MID_SLOT, reply) == 1
+    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 1
+    [row] = (await session.execute(select(Notification))).scalars()
+    assert row.title == "Terror zone next: Moo Moo Farm"
+    assert row.body == "Moo Moo Farm, from 3:00 PM to 3:30 PM EST."
+
+
+async def test_with_no_zone_picked_no_terror_zone_is_sent(session, settings):
+    await save_watched_zones(session, set())
+    reply = tracker("Travincal", "Chaos Sanctuary")
+    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 0
 
 
 async def test_switched_off_terror_zones_make_no_requests(session, settings):

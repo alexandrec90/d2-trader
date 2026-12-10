@@ -10,6 +10,9 @@ from d2_trader.services.holdings import (
     FIELD,
     BadHolding,
     HoldingGroup,
+    can_pay,
+    can_pay_any,
+    held_value,
     holding_groups,
     load_holdings,
     read_quantities,
@@ -22,6 +25,31 @@ NON_LADDER = MarketKey(ladder=False)
 
 def fields(**counts):
     return [(f"{FIELD}{c.replace('_', ' ')}", v) for c, v in counts.items()]
+
+
+# --- what the holdings can pay for -------------------------------------------------
+
+
+def test_a_price_is_paid_only_if_every_lot_is_covered():
+    held = {"ist": 2, "pul": 15}
+    assert can_pay([["ist", 2.0]], held)
+    assert can_pay([("Ist Rune", 1.0), ("pul", 15.0)], held)  # Read as `normalize_currency`.
+    assert not can_pay([["ist", 3.0]], held)
+    assert not can_pay([["ist", 1.0], ["vex", 1.0]], held)
+    assert not can_pay([], held)  # Nothing to pay is no price.
+
+
+def test_any_one_of_several_prices_will_do():
+    held = {"pul": 15}
+    assert can_pay_any([[["ber", 1.0]], [["pul", 15.0]]], held)
+    assert not can_pay_any([[["ber", 1.0]], [["pul", 16.0]]], held)
+    assert not can_pay_any([], held)
+
+
+def test_holdings_are_worth_their_sum_in_ist_and_an_unvalued_one_nothing():
+    rates = {"ist": 1.0, "ber": 12.0}
+    assert held_value({"ist": 3, "ber": 2, "mystery": 5}, rates) == 27.0
+    assert held_value({}, rates) == 0.0
 
 
 # --- reading the form -------------------------------------------------------------

@@ -17,6 +17,7 @@ from d2_trader.services.offers import (
     runes_from,
     send_rune_deals,
 )
+from d2_trader.services.holdings import save_holdings
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rune_values import Ask, RuneAsks, rune_item
 from conftest import NOW
@@ -142,3 +143,14 @@ async def test_no_deal_is_sent_when_switched_off_or_paused(session, settings, ma
     assert await send_rune_deals(session, off, MarketKey(), SEED_RATES, MID, NOW) == 0
     between = SeasonState(Phase.OFFSEASON)
     assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, between, NOW) == 0
+
+
+async def test_with_holdings_saved_only_a_deal_they_can_pay_is_sent(
+    session, settings, make_listing
+):
+    """The 11 Ist Ber is the deal: 10 Ist cannot pay it, 11 can."""
+    await store_ber_asks(session, make_listing)
+    await save_holdings(session, MarketKey(), {"ist": 10})
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
+    await save_holdings(session, MarketKey(), {"ist": 11})
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 1
