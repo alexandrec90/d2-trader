@@ -26,7 +26,16 @@ from d2_trader.seasons import Season
 from d2_trader.services.calendar import current_state
 from d2_trader.services.holdings import load_holdings
 from d2_trader.services.offers import open_offers, valuation_rates
-from d2_trader.services.rune_values import HIGH_FROM, discounts, measured_markets, rank_asks
+from d2_trader.services.rune_values import (
+    CHEAPEST,
+    HIGH_FROM,
+    Ask,
+    RuneAsks,
+    discounts,
+    measured_markets,
+    rank_asks,
+    split_affordable,
+)
 from d2_trader.services.snapshots import market_values
 from d2_trader.services.visits import visited_urls
 from d2_trader.sources.traderie import RUNE_ITEM_IDS
@@ -196,6 +205,18 @@ def check_deal(
         return None, str(error)
 
 
+def chosen_offers(
+    ranked: RuneAsks | None, held: Mapping[str, int]
+) -> tuple[list[Ask], list[Ask]]:
+    """The picked item's offers as the page lists them: the cheapest `held` can take, then
+    the cheapest of the rest. With nothing held, only the cheapest, as the second list."""
+    if ranked is None:
+        return [], []
+    if not held:
+        return [], ranked.cheapest[:CHEAPEST]
+    return split_affordable(ranked.cheapest, held, CHEAPEST)
+
+
 async def offers_context(
     session: AsyncSession, market: MarketKey, settings: Settings, ask: PageAsk, now: datetime
 ) -> dict[str, object]:
@@ -204,14 +225,15 @@ async def offers_context(
     fit, goods = await market_values(session, market, seasons, now)
     rates = await valuation_rates(session, fit, goods)
     rows = await open_offers(session, market, settings, now)
-    asks = rank_asks(rows, rates)
+    # Every honest offer, so the affordable ten can come from past the cheapest ten.
+    asks = rank_asks(rows, rates, limit=None)
     held = await load_holdings(session, market)
     found = discounts(rows, rates, held if held and not ask.show_all else None)
     chosen = series(ask.item, fit, goods) if ask.item else None
     chart = series_chart(chosen, fit, seasons, now) if chosen else None
-    cheapest = asks[chosen.key].cheapest if chosen and chosen.key in asks else []
+    affordable, others = chosen_offers(asks.get(chosen.key) if chosen else None, held)
     deal, deal_error = check_deal(ask.give, ask.get, estimates(fit, goods, rates))
-    shown = [d.listing.url for d in found] + [a.listing.url for a in cheapest]
+    shown = [d.listing.url for d in found] + [a.listing.url for a in (*affordable, *others)]
     return {
         "groups": value_groups(fit, goods),
         "ber": fit.today().get("ber"),
@@ -219,6 +241,10 @@ async def offers_context(
         "chosen": chosen,
         "chart": chart,
         "held": held,
+        "affordable": affordable,
+        "others": others,
+        # The rates the offers were valued at; the page's `rates` are the default ones.
+        "offer_rates": rates,
         "discounts": found,
         "trades": fit.trades,
         "goods_trades": sum(goods.direct.values()),

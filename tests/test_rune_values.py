@@ -18,6 +18,7 @@ from d2_trader.services.rune_values import (
     Discount,
     RuneAsks,
     active_asks,
+    ask_affordable,
     bait_floors,
     bid_offers,
     discounts,
@@ -31,6 +32,7 @@ from d2_trader.services.rune_values import (
     rune_item,
     rune_trades,
     sold_rows,
+    split_affordable,
 )
 from d2_trader.sources.types import ParsedListing
 
@@ -199,6 +201,52 @@ def test_a_runes_asks_say_when_they_were_last_seen():
 
 def bid(alternatives, quantity=1):
     return Listing(kind="bid", alternatives=alternatives, quantity=quantity, last_seen_at=NOW)
+
+
+# --- what the holdings can take ------------------------------------------------------
+
+
+def test_a_sellers_offer_is_affordable_if_any_price_is():
+    offer = Ask(ask([[["ber", 1.0]], [["ist", 6.0]]]), 6.0)
+    assert ask_affordable(offer, {"ist": 6})
+    assert ask_affordable(offer, {"ber": 1})
+    assert not ask_affordable(offer, {"ist": 5})
+
+
+def test_a_buyers_offer_is_affordable_with_the_runes_they_want():
+    """Wants 2 Ist, pays 5 Um: you hand over 2 Ist."""
+    [(_, offer)] = bid_offers("ist", bid([[["um", 5.0]]], quantity=2), RATES)
+    assert ask_affordable(offer, {"ist": 2})
+    assert not ask_affordable(offer, {"ist": 1, "um": 5})
+
+
+def priced(*values):
+    return [Ask(ask([[["ist", v]]]), v) for v in values]
+
+
+def test_the_affordable_cheapest_come_first_then_the_rest_without_repeats():
+    asks = priced(*range(1, 26))
+    affordable, others = split_affordable(asks, {"ist": 15})
+    assert [a.value for a in affordable] == list(range(1, 11))
+    assert [a.value for a in others] == list(range(11, 21))
+
+
+def test_the_rest_keeps_cheaper_offers_the_holdings_cannot_pay():
+    asks = priced(3, 4, 5, 6)
+    affordable, others = split_affordable(asks, {"ist": 5}, limit=2)
+    assert [a.value for a in affordable] == [3, 4]
+    assert [a.value for a in others] == [5, 6]
+    affordable, others = split_affordable(asks, {"ist": 1}, limit=2)
+    assert affordable == []
+    assert [a.value for a in others] == [3, 4]
+
+
+def test_the_same_offer_twice_is_still_listed_once():
+    """Two equal offers compare equal as values; each is its own offer all the same."""
+    listing = ask([[["ist", 2.0]]])
+    twins = [Ask(listing, 2.0), Ask(listing, 2.0)]
+    affordable, others = split_affordable(twins, {"ist": 2}, limit=1)
+    assert len(affordable) == 1 and len(others) == 1
 
 
 def test_a_bid_is_an_offer_of_the_rune_it_pays_in():

@@ -179,6 +179,18 @@ class Holding(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
 
+class TerrorZoneWatch(Base):
+    """A terror zone the operator wants a notification for, picked on the Terror zones page.
+
+    `zone` is a key of `terror_zones.ZONES`.
+    """
+
+    __tablename__ = "terror_zone_watches"
+
+    zone: Mapped[str] = mapped_column(String(40), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class ListingVisit(Base):
     """When the operator last opened a listing's page from the dashboard.
 

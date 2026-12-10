@@ -24,6 +24,7 @@ from d2_trader.services.rates import store_derived_rates
 from d2_trader.services.rune_values import fit_market, rune_item
 from d2_trader.services.snapshots import save_snapshot
 from d2_trader.services.watch import enabled_watches
+from d2_trader.services.zone_watch import watched_zones
 from d2_trader.sources import blizzard, d2runewizard, diablo2io, traderie
 from d2_trader.sources.http import Pace, PoliteClient, RobotsDenied, SourceBlocked
 
@@ -246,7 +247,7 @@ async def watch_terror_zones(
     async with _client(settings, settings.d2runewizard_min_interval_s, transport) as client:
         zones = await d2runewizard.fetch_tracker(client)
     settle = timedelta(minutes=settings.terror_zone_settle_minutes)
-    watched = terror_zones.parse_watched(settings.terror_zone_watch)
+    watched = await watched_zones(session)
     sent = 0
     for alert in terror_zones.zone_alerts(zones, watched, now, settle):
         message = Message(

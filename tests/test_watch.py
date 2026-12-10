@@ -7,6 +7,7 @@ from sqlalchemy import select
 from d2_trader.markets import MarketKey
 from d2_trader.models import AlertRule, Item, Notification, Watchlist
 from d2_trader.services.calendar import current_state, ensure_seed_seasons
+from d2_trader.services.holdings import save_holdings
 from d2_trader.services.pricing import PriceQuery, store_listings
 from d2_trader.services.rates import set_manual_rate
 from d2_trader.services.watch import (
@@ -130,6 +131,43 @@ async def test_it_fires_once_per_crossing(session, settings, watch, item, make_l
     await evaluate_all(session, settings, NOW)
     assert await evaluate_all(session, settings, NOW + timedelta(days=1)) == 0
     assert len(await fired(session)) == 1
+
+
+async def test_a_rule_fires_only_once_the_holdings_can_afford_the_price(
+    session, settings, watch, item, make_listing, market
+):
+    """Sales at 5 Ist cross the line; 4 Ist held is not enough, and the rule stays armed."""
+    rule = rule_on(watch)
+    session.add(rule)
+    await sales(session, item, make_listing, 5, NOW)
+    await save_holdings(session, market, {"ist": 4})
+    assert await evaluate_all(session, settings, NOW) == 0
+    assert rule.armed and rule.last_fired_at is None
+    assert rule.last_reason == "reached, but more than your holdings are worth"
+    await save_holdings(session, market, {"ist": 5})
+    assert await evaluate_all(session, settings, NOW + timedelta(minutes=5)) == 1
+
+
+async def test_a_rule_watching_a_rise_ignores_the_holdings(
+    session, settings, watch, item, make_listing, market
+):
+    """Selling needs no budget: 5 Ist at or above a 1 Ist line fires with 1 Ist held."""
+    session.add(rule_on(watch, direction="at_or_above", threshold_currency="ist"))
+    await sales(session, item, make_listing, 5, NOW)
+    await save_holdings(session, market, {"ist": 1})
+    assert await evaluate_all(session, settings, NOW) == 1
+
+
+async def test_a_budget_never_makes_a_rule_with_no_price_fire(
+    session, watch, mid_season, settings
+):
+    rule = rule_on(watch)
+    session.add(rule)
+    await session.flush()
+    view, valuation = await view_for(session, watch, mid_season, NOW, settings)
+    # No sales stored: nothing to judge, whatever the budget.
+    decision, value = await judge_rule(rule, view, valuation.rates, NOW, budget=0.0)
+    assert value is None and decision.fire is False and rule.armed
 
 
 async def test_a_paused_rule_is_skipped(session, settings, watch, item, make_listing):

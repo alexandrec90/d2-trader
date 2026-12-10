@@ -61,9 +61,7 @@ class Settings(BaseSettings):
     # A reading this soon after a change may still be the last slot's.
     terror_zone_settle_minutes: int = 3
     d2runewizard_min_interval_s: float = 5.0
-    # Comma separated; each matches any zone whose name contains it. The operator's choice
-    # (2026-11-30): the zones worth dropping everything for.
-    terror_zone_watch: str = "Chaos Sanctuary,Worldstone Keep,Travincal,Durance of Hate,Catacombs"
+    # Which zones notify is picked on the Terror zones page and stored, not set here.
 
     # Rune deals, the operator's ask (2026-12-01): after each rates run, a notification for
     # every open offer of `rune_deal_floor` or higher at least `rune_deal_discount` under

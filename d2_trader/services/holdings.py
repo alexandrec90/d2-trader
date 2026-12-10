@@ -1,15 +1,16 @@
-"""What the operator holds in each market, kept so the Market page can filter its discounts.
+"""What the operator holds in each market, kept so the Market page can filter its discounts
+and offers, and the item notifications can leave out what the operator cannot afford.
 
 A ladder stash and a non-ladder one are different stashes, so each market has its own.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from d2_trader.currency import GOODS, GOODS_BY_FAMILY, RUNES, display_name
+from d2_trader.currency import GOODS, GOODS_BY_FAMILY, RUNES, display_name, normalize_currency
 from d2_trader.markets import MarketKey
 from d2_trader.models import Holding, Market
 from d2_trader.services.catalog import get_or_create_market
@@ -76,6 +77,22 @@ def holding_groups(held: Mapping[str, int]) -> list[HoldingGroup]:
         folded = foldable and not any(count for _, _, count in rows)
         groups.append(HoldingGroup(title, rows, folded))
     return groups
+
+
+def can_pay(alternative: Iterable[Sequence], held: Mapping[str, int]) -> bool:
+    """Whether `held` covers every lot of one price outright, currency by currency."""
+    lots = [(normalize_currency(str(c)), float(q)) for c, q in alternative]
+    return bool(lots) and all(q <= held.get(c, 0) for c, q in lots)
+
+
+def can_pay_any(alternatives: Iterable[Iterable[Sequence]], held: Mapping[str, int]) -> bool:
+    """Whether `held` covers any one of a listing's prices: the seller takes whichever."""
+    return any(can_pay(alternative, held) for alternative in alternatives)
+
+
+def held_value(held: Mapping[str, int], rates: Mapping[str, float]) -> float:
+    """What the holdings are worth in Ist; a currency with no rate counts for nothing."""
+    return sum(count * rates.get(currency, 0.0) for currency, count in held.items())
 
 
 async def load_holdings(session: AsyncSession, market: MarketKey) -> dict[str, int]:

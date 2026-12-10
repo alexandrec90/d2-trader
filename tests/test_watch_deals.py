@@ -10,6 +10,7 @@ from d2_trader.currency import SEED_RATES
 from d2_trader.forum_gold import Valuation
 from d2_trader.models import Listing, Notification, Watchlist
 from d2_trader.services.calendar import current_state, ensure_seed_seasons
+from d2_trader.services.holdings import save_holdings
 from d2_trader.services.pricing import store_listings, valued
 from d2_trader.services.watch import (
     WatchDeal,
@@ -190,6 +191,29 @@ async def test_send_watch_deals_sends_each_new_deal_once(
     loaded, view, rates = await _view(session, settings)
     assert await send_watch_deals(session, settings, loaded, view, rates) == 1
     assert await send_watch_deals(session, settings, loaded, view, rates) == 0
+
+
+async def test_with_holdings_saved_only_a_deal_they_can_pay_is_sent(
+    session, settings, watch, item, make_listing, market
+):
+    """The 4 Ist ask is the deal: 3 Ist cannot pay it, 4 can."""
+    await priced(session, item, make_listing)
+    await asking(session, item, make_listing, 4)
+    await save_holdings(session, market, {"ist": 3})
+    assert await evaluate_all(session, settings, NOW) == 0
+    await save_holdings(session, market, {"ist": 4})
+    assert await evaluate_all(session, settings, NOW + timedelta(minutes=5)) == 1
+
+
+async def test_send_watch_deals_leaves_out_what_the_holdings_cannot_pay(
+    session, settings, watch, item, make_listing
+):
+    await priced(session, item, make_listing)
+    await asking(session, item, make_listing, 4)
+    loaded, view, rates = await _view(session, settings)
+    assert await send_watch_deals(session, settings, loaded, view, rates, {"ber": 1}) == 0
+    # With nothing held, nothing is filtered, as on the Market page.
+    assert await send_watch_deals(session, settings, loaded, view, rates, {}) == 1
 
 
 async def test_send_watch_deals_switched_off_sends_nothing(

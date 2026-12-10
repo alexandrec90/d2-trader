@@ -18,9 +18,10 @@ from d2_trader.markets import MarketKey
 from d2_trader.models import Listing
 from d2_trader.rune_model import RuneFit
 from d2_trader.seasons import Phase, SeasonState
+from d2_trader.services.holdings import load_holdings
 from d2_trader.services.notify import Message, deliver
 from d2_trader.services.rates import load_rates, manual_currencies
-from d2_trader.services.rune_values import Ask, RuneAsks, active_asks, rank_asks
+from d2_trader.services.rune_values import Ask, RuneAsks, active_asks, ask_affordable, rank_asks
 
 
 async def open_offers(
@@ -155,12 +156,18 @@ async def send_rune_deals(
     is measured against it, so a rune still at its seed has an estimate, and a pin wins
     over the model here as it does on the page. Returns how many were sent; an offer
     already notified is not sent again.
+
+    Once the market has saved holdings, only a deal they can take is sent (README,
+    "Notifications"); with none saved, every deal is.
     """
     if not settings.rune_deals_enabled or deals_paused(state, market.ladder):
         return 0
     rows = await open_offers(session, market, settings, now)
     asks = rank_asks(rows, rates, limit=None)
     deals = rune_deals(asks, rates, market, settings.rune_deal_floor, settings.rune_deal_discount)
+    held = await load_holdings(session, market)
+    if held:
+        deals = [deal for deal in deals if ask_affordable(deal.ask, held)]
     sent = 0
     for deal in deals:
         message = Message("rune_deal", deal.key, deal.title, deal.body, deal.url)

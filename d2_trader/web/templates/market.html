@@ -80,7 +80,7 @@
     </tbody>
     {% endfor %}
   </table></div>
-  <p class="muted">Pick a rune or currency to see its value over time and its 10 cheapest offers. "Best offer" is the cheapest honest open offer against today's value.</p>
+  <p class="muted">Pick a rune or currency to see its value over time and its cheapest offers: the 10 cheapest your holdings can pay for, then the 10 cheapest of the rest. "Best offer" is the cheapest honest open offer against today's value.</p>
 </section>
 
 <section class="card detail-card" id="detail">
@@ -101,10 +101,30 @@
     {% else %}
       <p class="muted">One day of trades so far: a line needs two.</p>
     {% endif %}
-    {{ ui.offers_table(asks.get(chosen.key), p.value, every if chosen.kind == "rune" else goods_every) }}
+    {% set a = asks.get(chosen.key) %}
+    {% if a and a.cheapest %}
+      {% set as_of = "as of " ~ humanize(a.seen_at, now) ~ (" · " ~ a.hidden ~ " bait-priced hidden" if a.hidden else "") %}
+      {% if held %}
+        <h3>Cheapest you can afford</h3>
+        {% if affordable %}
+          {{ ui.offers_table(affordable, p.value, "Cheapest " ~ (affordable | length) ~ " your holdings can pay for, " ~ as_of) }}
+        {% else %}
+          <p class="muted">No open offer can be paid from your saved <a href="/holdings?{{ query }}">holdings</a>.</p>
+        {% endif %}
+        {% if others %}
+        <h3>Cheapest of the rest</h3>
+        {{ ui.offers_table(others, p.value, "Cheapest " ~ (others | length) ~ " others, affordable or not, " ~ as_of) }}
+        {% endif %}
+      {% else %}
+        {{ ui.offers_table(others, p.value, "Cheapest " ~ (others | length) ~ " offers, " ~ as_of) }}
+        <p class="muted">Save what you hold on the <a href="/holdings?{{ query }}">Holdings</a> page to see the cheapest you can afford first.</p>
+      {% endif %}
+    {% else %}
+      <p class="muted">No open offers seen in the last {{ every if chosen.kind == "rune" else goods_every }}.</p>
+    {% endif %}
   {% else %}
     <h2>Value over time</h2>
-    <p class="muted">Pick a rune or currency from the values to chart it here, with its 10 cheapest open offers.</p>
+    <p class="muted">Pick a rune or currency from the values to chart it here, with its cheapest open offers.</p>
   {% endif %}
 </section>
 </div>

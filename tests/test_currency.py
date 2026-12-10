@@ -2,6 +2,7 @@ from d2_trader.currency import (
     NO_VALUE,
     SEED_RATES,
     alternative_value,
+    cheapest_alternative,
     format_in,
     format_like,
     format_range,
@@ -31,6 +32,21 @@ def test_alternative_value_adds_a_bundle():
 
 def test_alternative_value_is_none_when_any_part_is_unknown():
     assert alternative_value([("ber", 1), ("mystery", 1)], RATES) is None
+
+
+def test_the_cheapest_of_several_prices_is_found_with_its_value():
+    alternatives = [[("ber", 1)], [("ist", 3)], [("vex", 1), ("ist", 2)]]
+    assert cheapest_alternative(alternatives, RATES) == (1, 3.0)
+
+
+def test_an_unvalued_price_is_never_the_cheapest():
+    assert cheapest_alternative([[("mystery", 1)], [("lo", 1)]], RATES) == (1, 5.0)
+    assert cheapest_alternative([[("mystery", 1)], [("charm", 1)]], RATES) is None
+
+
+def test_one_price_or_no_rates_has_no_cheapest_to_mark():
+    assert cheapest_alternative([[("ber", 1)]], RATES) is None
+    assert cheapest_alternative([[("ber", 1)], [("ist", 3)]], None) is None
 
 
 def test_a_seller_is_held_to_the_cheapest_alternative():

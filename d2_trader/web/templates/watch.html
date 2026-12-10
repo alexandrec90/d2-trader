@@ -116,7 +116,7 @@
         <td class="muted">{{ humanize(listing.observed_at, now) }}</td>
         <td>{{ listing.kind }}</td>
         <td>{% call ui.offer_link(listing) %}{{ listing.source }}{% endcall %}</td>
-        <td>{{ ui.listing_price(listing) }}</td>
+        <td>{{ ui.listing_price(listing, rates=rates) }}</td>
       </tr>
       {% endfor %}
     </tbody>
