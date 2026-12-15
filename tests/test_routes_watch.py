@@ -1,5 +1,6 @@
 """The pages, driven the way a browser drives them, against a real database."""
 
+import re
 from datetime import timedelta
 
 import pytest_asyncio
@@ -20,6 +21,7 @@ from d2_trader.web.routes_watch import (
     delete_watchlist,
     items_api,
     redirect,
+    set_notify,
     toggle_rule,
     watch_detail,
 )
@@ -58,6 +60,7 @@ def test_each_url_reaches_its_handler():
         ("POST", "/watchlists/{watchlist_id}/delete"): delete_watchlist,
         ("POST", "/watchlists/{watchlist_id}/items"): add_item,
         ("POST", "/watch/{watch_id}/delete"): delete_watch,
+        ("POST", "/watch/{watch_id}/notify"): set_notify,
         ("GET", "/watch/{watch_id}"): watch_detail,
         ("POST", "/watch/{watch_id}/rules"): add_rule,
         ("POST", "/rules/{rule_id}/toggle"): toggle_rule,
@@ -86,6 +89,27 @@ async def test_dashboard_lists_a_watched_item(client, watch_id):
     page = await client.get("/")
     assert "Shako" in page.text
     assert f"/watch/{watch_id}" in page.text
+
+
+def affordable_box(page: str) -> str:
+    """The "only if I can afford it" checkbox's tag, on a dashboard with one watched item."""
+    [tag] = re.findall(r'<input type="checkbox" name="only_affordable"[^>]*>', page)
+    return tag
+
+
+async def test_the_affordable_box_starts_ticked_and_saves_both_ways(client, watch_id):
+    page = (await client.get("/")).text
+    assert f'action="/watch/{watch_id}/notify" data-autosave' in page
+    assert " checked" in affordable_box(page)
+    # An unticked box sends no field at all.
+    assert (await client.post(f"/watch/{watch_id}/notify")).status_code == 303
+    assert " checked" not in affordable_box((await client.get("/")).text)
+    await client.post(f"/watch/{watch_id}/notify", data={"only_affordable": "true"})
+    assert " checked" in affordable_box((await client.get("/")).text)
+
+
+async def test_the_affordable_box_of_a_missing_watch_is_a_404(client):
+    assert (await client.post("/watch/99999/notify")).status_code == 404
 
 
 async def test_a_blank_watchlist_name_is_refused(client):

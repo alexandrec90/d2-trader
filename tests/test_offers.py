@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from d2_trader.currency import SEED_RATES
 from d2_trader.markets import MarketKey
-from d2_trader.models import Listing, Notification
+from d2_trader.models import Listing, Notification, Watchlist
 from d2_trader.seasons import Phase, SeasonState
 from d2_trader.services.offers import (
     RuneDeal,
@@ -16,10 +16,12 @@ from d2_trader.services.offers import (
     rune_deals,
     runes_from,
     send_rune_deals,
+    watched_currencies,
 )
 from d2_trader.services.holdings import save_holdings
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.rune_values import Ask, RuneAsks, rune_item
+from d2_trader.services.watch import add_watch
 from conftest import NOW
 
 POSTED = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
@@ -121,9 +123,45 @@ async def store_ber_asks(session, make_listing):
     await store_listings(session, ber.id, asks, NOW)
 
 
+async def watch_rune(session, rune="ber", mode="softcore", name="Runes", only_affordable=True):
+    watchlist = Watchlist(name=name)
+    session.add(watchlist)
+    item = await rune_item(session, rune)
+    watch = await add_watch(session, watchlist.id, item.id, MarketKey(mode=mode), None)
+    watch.only_affordable = only_affordable
+    await session.flush()
+
+
+async def test_a_rune_on_no_watchlist_sends_nothing(session, settings, make_listing):
+    """Neither does one watched in another market, nor another rune being watched."""
+    await store_ber_asks(session, make_listing)
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
+    await watch_rune(session, mode="hardcore")
+    await watch_rune(session, rune="jah", name="Others")
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
+
+
+async def test_watched_currencies_lets_the_watch_asking_for_everything_win(session):
+    assert await watched_currencies(session, MarketKey()) == {}
+    await watch_rune(session)
+    assert await watched_currencies(session, MarketKey()) == {"ber": True}
+    await watch_rune(session, name="Every Ber", only_affordable=False)
+    assert await watched_currencies(session, MarketKey()) == {"ber": False}
+
+
+async def test_a_watch_with_the_box_unticked_sends_what_the_holdings_cannot_pay(
+    session, settings, make_listing
+):
+    await store_ber_asks(session, make_listing)
+    await watch_rune(session, only_affordable=False)
+    await save_holdings(session, MarketKey(), {"ist": 10})
+    assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 1
+
+
 async def test_a_deal_against_a_seed_is_sent_once(session, settings, make_listing):
     """A rune the model has not fitted yet is still valued, as the Market page values it."""
     await store_ber_asks(session, make_listing)
+    await watch_rune(session)
     assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 1
     assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
     [row] = (await session.execute(select(Notification))).scalars()
@@ -133,12 +171,14 @@ async def test_a_deal_against_a_seed_is_sent_once(session, settings, make_listin
 async def test_a_deal_is_measured_against_the_rates_it_is_given(session, settings, make_listing):
     """A pinned rate wins over the model on the page, so it does in the alert too."""
     await store_ber_asks(session, make_listing)
+    await watch_rune(session)
     pinned = {**SEED_RATES, "ber": 11.5}
     assert await send_rune_deals(session, settings, MarketKey(), pinned, MID, NOW) == 0
 
 
 async def test_no_deal_is_sent_when_switched_off_or_paused(session, settings, make_listing):
     await store_ber_asks(session, make_listing)
+    await watch_rune(session)
     off = settings.model_copy(update={"rune_deals_enabled": False})
     assert await send_rune_deals(session, off, MarketKey(), SEED_RATES, MID, NOW) == 0
     between = SeasonState(Phase.OFFSEASON)
@@ -150,6 +190,7 @@ async def test_with_holdings_saved_only_a_deal_they_can_pay_is_sent(
 ):
     """The 11 Ist Ber is the deal: 10 Ist cannot pay it, 11 can."""
     await store_ber_asks(session, make_listing)
+    await watch_rune(session)
     await save_holdings(session, MarketKey(), {"ist": 10})
     assert await send_rune_deals(session, settings, MarketKey(), SEED_RATES, MID, NOW) == 0
     await save_holdings(session, MarketKey(), {"ist": 11})

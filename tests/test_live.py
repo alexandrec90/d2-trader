@@ -8,6 +8,7 @@ from d2_trader.services.holdings import save_holdings
 from d2_trader.services.live import SIGNALS, data_version
 from d2_trader.services.pricing import store_listings
 from d2_trader.services.visits import record_visit
+from d2_trader.services.watch import add_watch
 
 
 async def test_nothing_changed_means_the_same_version(session):
@@ -38,6 +39,17 @@ async def test_a_stored_alert_alone_does_not_change_it(session):
 async def test_a_new_list_changes_it(session):
     before = await data_version(session)
     session.add(Watchlist(name="x"))
+    await session.flush()
+    assert await data_version(session) != before
+
+
+async def test_unticking_a_watchs_affordable_box_changes_it(session, item, market):
+    watchlist = Watchlist(name="x")
+    session.add(watchlist)
+    await session.flush()
+    watch = await add_watch(session, watchlist.id, item.id, market, None)
+    before = await data_version(session)
+    watch.only_affordable = False
     await session.flush()
     assert await data_version(session) != before
 

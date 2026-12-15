@@ -205,6 +205,18 @@ async def test_with_holdings_saved_only_a_deal_they_can_pay_is_sent(
     assert await evaluate_all(session, settings, NOW + timedelta(minutes=5)) == 1
 
 
+async def test_a_watch_with_the_box_unticked_notifies_whatever_is_held(
+    session, settings, watch, item, make_listing, market
+):
+    """3 Ist cannot pay the 4 Ist ask, and the watch asked to hear of it anyway."""
+    await priced(session, item, make_listing)
+    await asking(session, item, make_listing, 4)
+    await save_holdings(session, market, {"ist": 3})
+    watch.only_affordable = False
+    await session.flush()
+    assert await evaluate_all(session, settings, NOW) == 1
+
+
 async def test_send_watch_deals_leaves_out_what_the_holdings_cannot_pay(
     session, settings, watch, item, make_listing
 ):

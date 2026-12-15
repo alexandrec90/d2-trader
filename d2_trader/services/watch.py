@@ -143,7 +143,8 @@ async def judge_rule(
 ) -> tuple[Decision, float | None]:
     """Decide one rule and update its stored state. Sending is the caller's business.
 
-    `budget` is what the holdings are worth in Ist, None when none are saved. A buying
+    `budget` is what the holdings are worth in Ist, None when none are saved or the watch
+    notifies whatever the operator can afford. A buying
     rule ("at or below") that would fire at a price over it does not, and stays armed to
     fire once it is affordable. A rule watching a price rise is about selling, so a
     budget has nothing to say about it.
@@ -268,8 +269,9 @@ async def evaluate_all(session: AsyncSession, settings: Settings, now: datetime)
         market = market_key(watch.market)
         if market not in holdings:
             holdings[market] = await load_holdings(session, market)
-        held = holdings[market]
-        # Nothing saved for the market means no filter, as on the Market page.
+        # No filter when the watch asks for none, or when nothing is saved for the market,
+        # as on the Market page.
+        held = holdings[market] if watch.only_affordable else {}
         budget = held_value(held, rates) if held else None
         for rule in rules:
             decision, value = await judge_rule(rule, view, rates, now, budget)

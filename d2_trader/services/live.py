@@ -27,6 +27,9 @@ SIGNALS = (
     func.max(AlertRule.last_fired_at),
     func.count(AlertRule.id),
     func.count(WatchItem.id),
+    # Its "only if I can afford it" box, ticked in another tab. Ids, not a count: one
+    # ticked and another unticked between two polls is a change too.
+    func.sum(WatchItem.id).filter(WatchItem.only_affordable),
     func.count(Watchlist.id),
     func.max(SeasonRow.updated_at),
     func.max(CurrencyRate.updated_at),

@@ -122,6 +122,17 @@ async def delete_watch(watch_id: int, session: Db):
     return redirect("/")
 
 
+@router.post("/watch/{watch_id}/notify")
+async def set_notify(watch_id: int, session: Db, only_affordable: Annotated[bool, Form()] = False):
+    """Save the "only if I can afford it" box. A browser sends nothing for an unticked one."""
+    watch = await get_watch(session, watch_id)
+    if watch is None:
+        raise HTTPException(404, "No such watched item")
+    watch.only_affordable = only_affordable
+    await session.commit()
+    return redirect("/")
+
+
 @router.get("/watch/{watch_id}", response_class=HTMLResponse)
 async def watch_detail(watch_id: int, request: Request, session: Db):
     watch = await get_watch(session, watch_id)

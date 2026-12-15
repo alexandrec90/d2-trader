@@ -246,19 +246,25 @@ containers; this app has no channel settings of its own. With no topic set, noth
 sent. A rule fires once per crossing, rearms when the price moves
 3% back past the line, and honours a quiet period you choose.
 
-**Rune deals** need no watch. After each rates run, every open offer of Mal or higher
-(`RUNE_DEAL_FLOOR`) at least 10% under the model's estimate (`RUNE_DEAL_DISCOUNT`) sends
-one notification, in every measured market, linking to the offer. It is valued exactly as
+**Item notifications are only for watchlisted items.** An item, rune or good on no
+watchlist never sends one, however cheap it gets.
+
+**Rune deals** are for watched runes, and need no rule. After each rates run, every open
+offer of a watched rune, Mal or higher (`RUNE_DEAL_FLOOR`), at least 10% under the model's
+estimate (`RUNE_DEAL_DISCOUNT`) in the watch's market sends one notification, linking to
+the offer. It is valued exactly as
 the Market page values it: asks and bids alike, your own left out, bait never counted. An
 offer is announced once, and again only if its poster edits it. Ladder deals pause
 between seasons. `RUNE_DEALS_ENABLED=false` turns them off.
 
-**Item notifications are for what you can afford.** Once a market has saved holdings, a
+**Each watched item has an "Only if I can afford it" box** on the dashboard, ticked to
+begin with; it saves as you click it. Ticked, and once its market has saved holdings, a
 rune deal or watch deal is sent only if those holdings can pay one of its prices outright,
 and an "at or below" rule alert only if they are worth, in Ist, at least the price it
 reached; a rule held back this way stays armed. An "at or above" rule is about selling,
-so it is never held back. A market with no holdings saved sends them all, as the
-Market page lists every discount until holdings are saved.
+so it is never held back. Unticked, the item notifies whatever you hold. A market with no
+holdings saved sends them all, as the Market page lists every discount until holdings are
+saved. A rune on several watchlists sends every rune deal if any one of them is unticked.
 
 **Watch deals** need no rule. After each price run, every open Traderie ask on a watched
 item at least 10% under its "Estimated price" (`WATCH_DEAL_DISCOUNT`) sends one
