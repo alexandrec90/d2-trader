@@ -70,6 +70,17 @@ async def test_fetch_reads_the_tracker_endpoint():
     assert seen[-1] == TRACKER_URL
 
 
+async def test_an_empty_reply_says_so():
+    """Regression: the tracker's 200 with no body (2026-12-15) read as a JSON parse error."""
+
+    def handler(request):
+        return httpx.Response(200, text="")
+
+    async with client(handler) as site:
+        with pytest.raises(ValueError, match="answered 200 with an empty body"):
+            await fetch_tracker(site)
+
+
 async def test_a_refusal_stops_the_fetch():
     def handler(request):
         if request.url.path == "/robots.txt":
