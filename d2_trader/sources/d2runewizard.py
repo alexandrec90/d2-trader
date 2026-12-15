@@ -59,8 +59,5 @@ def parse_tracker(data: object) -> TerrorZones:
 
 
 async def fetch_tracker(client: PoliteClient) -> TerrorZones:
-    """Read the tracker once. An empty 200 is how it fails: it names the site, not a parser."""
     response = await client.get(TRACKER_URL)
-    if not response.content.strip():
-        raise ValueError(f"d2runewizard answered {response.status_code} with an empty body")
     return parse_tracker(response.json())
