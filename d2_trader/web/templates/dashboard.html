@@ -23,7 +23,7 @@
   <div class="scroll">
   <table>
     <thead>
-      <tr><th>Item</th><th>Market</th><th class="num">Estimated price</th><th class="num">Lowest ask</th><th class="num">Sold</th><th>Confidence</th><th>Alerts</th></tr>
+      <tr><th>Item</th><th>Market</th><th class="num">Estimated price</th><th class="num">Lowest ask</th><th class="num">Sold</th><th>Confidence</th><th>Alerts</th><th>Notify</th></tr>
     </thead>
     <tbody>
       {% for row in rows %}
@@ -43,11 +43,20 @@
           <td><span class="conf conf-{{ s.confidence }}">{{ s.confidence }}{% if s.confidence != "none" %} · {{ s.basis }}{% endif %}</span></td>
         {% endif %}
         <td class="muted">{{ row.watch.rules | selectattr("enabled") | list | length }} active</td>
+        <td>
+          <form method="post" action="/watch/{{ row.watch.id }}/notify" data-autosave>
+            <label class="check" title="Ticked: notify only when your saved holdings for this market can pay. Unticked: notify either way.">
+              <input type="checkbox" name="only_affordable" value="true" autocomplete="off"{% if row.watch.only_affordable %} checked{% endif %}>Only if I can afford it
+            </label>
+            <noscript><button class="quiet">Save</button></noscript>
+          </form>
+        </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   </div>
+  <p class="muted">"Only if I can afford it" goes by your <a href="/holdings">Holdings</a> for the item's market. Until you save some there, every alert is sent.</p>
   {% else %}
     <p class="muted">Nothing on this list yet.</p>
   {% endif %}

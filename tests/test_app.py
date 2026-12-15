@@ -69,6 +69,14 @@ async def test_only_a_section_opened_by_hand_pauses_live_updates(client):
     assert 'querySelector("main details[open]")' not in script
 
 
+async def test_a_form_that_saves_itself_never_pauses_live_updates(client):
+    """A `data-autosave` checkbox saves on its change event and leaves nothing unsaved."""
+    script = (await client.get("/static/app.js")).text
+    assert 'addEventListener("change", autosave)' in script
+    assert 'EDITED_FORM = "main form:not([data-autosave])"' in script
+    assert 'closest("main form")' not in script
+
+
 async def test_opening_a_listing_marks_it_without_waiting_for_a_redraw(client):
     """The script marks the clicked row as `offer_link` and `visited_class` would, and on
     a middle click too, which opens a tab without firing `click`."""

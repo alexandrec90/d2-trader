@@ -27,7 +27,7 @@ from d2_trader.services.pricing import store_listings
 from d2_trader.sources.types import ParsedListing
 from d2_trader.services.goods_values import fit_market_goods
 from d2_trader.services.rates import load_rates, rate_rows
-from d2_trader.services.rune_values import fit_market
+from d2_trader.services.rune_values import fit_market, rune_item
 from d2_trader.services.snapshots import goods_fit_to_json, load_snapshot
 from d2_trader.services.watch import add_watch, enabled_watches
 from d2_trader.services.zone_watch import save_watched_zones
@@ -247,8 +247,16 @@ def ber_asks() -> dict[str, list[dict]]:
     return {"ber": asks, "pul": [sold_for_ist(9, 0.1)]}
 
 
+async def watch_ber(session):
+    watchlist = Watchlist(name="Runes")
+    session.add(watchlist)
+    ber = await rune_item(session, "ber")
+    await add_watch(session, watchlist.id, ber.id, MarketKey(), None)
+
+
 async def test_the_rates_job_sends_each_high_rune_deal_once(session, settings):
     settings.traderie_enabled = True
+    await watch_ber(session)
     await collector.refresh_rates(session, settings, NOW, rune_listings({}, ber_asks()))
     await collector.refresh_rates(session, settings, NOW, rune_listings({}, ber_asks()))
     [row] = (await session.execute(select(Notification))).scalars()
@@ -257,7 +265,14 @@ async def test_the_rates_job_sends_each_high_rune_deal_once(session, settings):
     assert row.url.startswith("/listings/") and row.url.endswith("/open")
 
 
+async def test_the_rates_job_is_quiet_about_a_rune_nobody_watches(session, settings):
+    settings.traderie_enabled = True
+    await collector.refresh_rates(session, settings, NOW, rune_listings({}, ber_asks()))
+    assert await count(session, Notification) == 0
+
+
 async def test_rune_deals_can_be_switched_off(session, settings):
+    await watch_ber(session)
     off = settings.model_copy(update={"traderie_enabled": True, "rune_deals_enabled": False})
     await collector.refresh_rates(session, off, NOW, rune_listings({}, ber_asks()))
     assert await count(session, Notification) == 0

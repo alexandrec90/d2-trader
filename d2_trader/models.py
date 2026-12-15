@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -77,6 +78,8 @@ class WatchItem(Base):
     market_id: Mapped[int] = mapped_column(ForeignKey("markets.id"))
     # None tracks both; ethereal and normal copies of an item are different prices.
     ethereal: Mapped[bool | None] = mapped_column(Boolean)
+    # Notify only what the market's saved holdings can pay for; off notifies everything.
+    only_affordable: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     watchlist: Mapped[Watchlist] = relationship(back_populates="entries")

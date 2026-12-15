@@ -9,15 +9,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from d2_trader.config import Settings
-from d2_trader.currency import GOODS, RUNES
+from d2_trader.currency import GOODS, RUNES, normalize_currency
 from d2_trader.goods import GoodsFit
 from d2_trader.markets import MarketKey
-from d2_trader.models import Listing
+from d2_trader.models import Listing, WatchItem
 from d2_trader.rune_model import RuneFit
 from d2_trader.seasons import Phase, SeasonState
+from d2_trader.services.catalog import market_key
 from d2_trader.services.holdings import load_holdings
 from d2_trader.services.notify import Message, deliver
 from d2_trader.services.rates import load_rates, manual_currencies
@@ -142,6 +144,20 @@ def deals_paused(state: SeasonState, ladder: bool) -> bool:
     return ladder and state.phase is Phase.OFFSEASON
 
 
+async def watched_currencies(session: AsyncSession, market: MarketKey) -> dict[str, bool]:
+    """The items watched in one market, by currency key, and whether each notifies only
+    what is affordable. On several watchlists, one that asks for every deal wins."""
+    # Read afresh: the rates job runs for minutes, and a box may be unticked meanwhile.
+    query = select(WatchItem).execution_options(populate_existing=True)
+    watches = (await session.execute(query)).scalars()
+    watched: dict[str, bool] = {}
+    for watch in watches:
+        if market_key(watch.market) == market:
+            name = normalize_currency(watch.item.name)
+            watched[name] = watched.get(name, True) and watch.only_affordable
+    return watched
+
+
 async def send_rune_deals(
     session: AsyncSession,
     settings: Settings,
@@ -150,24 +166,28 @@ async def send_rune_deals(
     state: SeasonState,
     now: datetime,
 ) -> int:
-    """Notify each new rune deal in one market, as the Market page would value it.
+    """Notify each new deal on a watched rune in one market, as the Market page values it.
 
     `rates` is `valuation_rates` for the market: the asks are ranked by it and each deal
     is measured against it, so a rune still at its seed has an estimate, and a pin wins
     over the model here as it does on the page. Returns how many were sent; an offer
     already notified is not sent again.
 
-    Once the market has saved holdings, only a deal they can take is sent (README,
-    "Notifications"); with none saved, every deal is.
+    Once the market has saved holdings, a watch left on "only if I can afford it" sends
+    only a deal they can take (README, "Notifications"); with none saved, every deal is.
     """
     if not settings.rune_deals_enabled or deals_paused(state, market.ladder):
+        return 0
+    watched = await watched_currencies(session, market)
+    if not watched:
         return 0
     rows = await open_offers(session, market, settings, now)
     asks = rank_asks(rows, rates, limit=None)
     deals = rune_deals(asks, rates, market, settings.rune_deal_floor, settings.rune_deal_discount)
+    deals = [deal for deal in deals if deal.rune in watched]
     held = await load_holdings(session, market)
     if held:
-        deals = [deal for deal in deals if ask_affordable(deal.ask, held)]
+        deals = [d for d in deals if not watched[d.rune] or ask_affordable(d.ask, held)]
     sent = 0
     for deal in deals:
         message = Message("rune_deal", deal.key, deal.title, deal.body, deal.url)

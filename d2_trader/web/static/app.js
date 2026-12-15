@@ -78,6 +78,8 @@ function setUpPage() {
 
 // Redrawing must never cost the operator what they are doing on the page.
 const activity = { editing: false, hovering: false };
+// A form holding unsaved work. One that saves on each click never does.
+const EDITED_FORM = "main form:not([data-autosave])";
 
 function isBusy() {
   const focused = document.activeElement;
@@ -86,7 +88,7 @@ function isBusy() {
     activity.hovering ||
     // A section the page itself opened is no sign of anyone reading it; one opened by hand is.
     document.querySelector("main details[open]:not([data-keeps-live])") !== null ||
-    (focused !== null && focused.closest("main form") !== null)
+    (focused !== null && focused.closest(EDITED_FORM) !== null)
   );
 }
 
@@ -149,6 +151,29 @@ function markOpened(event) {
   link.after(" ", mark);
 }
 
+// A checkbox in a `data-autosave` form saves as it is clicked, without a page load. One that
+// could not be saved goes back to what the server still has.
+async function autosave(event) {
+  const box = event.target;
+  const form = box.closest("form[data-autosave]");
+  if (!form) return;
+  const body = new URLSearchParams(new FormData(form));
+  box.disabled = true;
+  let saved = false;
+  try {
+    // The answer is a redirect to a page already on screen, so it is not followed.
+    const response = await fetch(form.action, { method: "POST", body, redirect: "manual" });
+    saved = response.ok || response.type === "opaqueredirect";
+  } catch {
+    // Offline: not saved.
+  }
+  box.disabled = false;
+  if (!saved) {
+    box.checked = !box.checked;
+    showStatus("Not saved");
+  }
+}
+
 function setUpLive() {
   // A flash message belongs to the action that caused it, not to every redraw after it.
   const url = new URL(location.href);
@@ -159,8 +184,9 @@ function setUpLive() {
   }
 
   document.addEventListener("input", (event) => {
-    if (event.target.closest("main form")) activity.editing = true;
+    if (event.target.closest(EDITED_FORM)) activity.editing = true;
   });
+  document.addEventListener("change", autosave);
   document.addEventListener("pointerover", (event) => {
     activity.hovering = event.target.closest("[data-chart]") !== null;
   });

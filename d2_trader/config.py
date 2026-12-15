@@ -64,8 +64,9 @@ class Settings(BaseSettings):
     # Which zones notify is picked on the Terror zones page and stored, not set here.
 
     # Rune deals, the operator's ask (2026-12-01): after each rates run, a notification for
-    # every open offer of `rune_deal_floor` or higher at least `rune_deal_discount` under
-    # the model's estimate, once per offer. Bait prices never count (README, "Notifications").
+    # every open offer of a watched rune (2026-12-15), `rune_deal_floor` or higher, at least
+    # `rune_deal_discount` under the model's estimate, once per offer. Bait prices
+    # never count (README, "Notifications").
     rune_deals_enabled: bool = True
     rune_deal_floor: str = "mal"
     rune_deal_discount: float = 0.10

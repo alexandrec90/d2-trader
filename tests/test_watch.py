@@ -148,6 +148,20 @@ async def test_a_rule_fires_only_once_the_holdings_can_afford_the_price(
     assert await evaluate_all(session, settings, NOW + timedelta(minutes=5)) == 1
 
 
+async def test_a_rule_on_a_watch_with_the_box_unticked_ignores_the_holdings(
+    session, settings, watch, item, make_listing, market
+):
+    session.add(rule_on(watch))
+    watch.only_affordable = False
+    await sales(session, item, make_listing, 5, NOW)
+    await save_holdings(session, market, {"ist": 4})
+    assert await evaluate_all(session, settings, NOW) == 1
+
+
+async def test_a_new_watch_notifies_only_what_is_affordable(watch):
+    assert watch.only_affordable is True
+
+
 async def test_a_rule_watching_a_rise_ignores_the_holdings(
     session, settings, watch, item, make_listing, market
 ):
