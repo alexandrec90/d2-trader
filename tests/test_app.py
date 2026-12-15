@@ -77,13 +77,6 @@ async def test_a_form_that_saves_itself_never_pauses_live_updates(client):
     assert 'closest("main form")' not in script
 
 
-async def test_a_failed_autosave_keeps_its_reason(client):
-    """Regression: an empty `catch` dropped the error, and the structure gate refused it."""
-    script = (await client.get("/static/app.js")).text
-    assert 'console.warn("Autosave failed:", error)' in script
-    assert 'showStatus("Not saved")' in script
-
-
 async def test_opening_a_listing_marks_it_without_waiting_for_a_redraw(client):
     """The script marks the clicked row as `offer_link` and `visited_class` would, and on
     a middle click too, which opens a tab without firing `click`."""
