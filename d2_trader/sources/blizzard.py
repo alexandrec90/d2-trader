@@ -3,6 +3,10 @@
 Blizzard publishes each season's schedule in an article 1-2 weeks ahead, in a stable
 format: "Ladder Season 15 Ends: Monday, November 9, 11 a.m. PST". Nothing here depends
 on a third-party tracker, so a tracker going away costs nothing but the cross-check.
+
+The article list comes from the site's JSON feed, not the page at `/en-us/feed/...`: that
+page answered 404 on and off on 2026-12-15 while the feed kept answering. One reply holds
+the 15 newest articles, which then reached back past two whole seasons.
 """
 
 import re
@@ -13,10 +17,11 @@ from bs4 import BeautifulSoup
 
 from d2_trader.sources.http import PoliteClient
 
-NEWS_URL = "https://news.blizzard.com/en-us/feed/diablo-2-resurrected"
+NEWS_URL = "https://news.blizzard.com/en-us/api/feed/diablo-2-resurrected"
 ARTICLE_ROOT = "https://news.blizzard.com/en-us"
 ARTICLE_LINK = re.compile(
-    r'href="[^"]*?(/article/(\d+)/diablo-ii-resurrected-ladder-season-(\d+)(-[a-z0-9-]*)?)"'
+    r'"newsPath"\s*:\s*"[^"]*?'
+    r'(/article/(\d+)/diablo-ii-resurrected-ladder-season-(\d+)(-[a-z0-9-]*)?)"'
 )
 MONTHS = "January February March April May June July August September October November December"
 MONTH_NUMBERS = {name: i for i, name in enumerate(MONTHS.split(), start=1)}
@@ -43,10 +48,14 @@ class ScheduleDate:
     at: datetime
 
 
-def season_articles(html: str) -> list[ArticleRef]:
-    """Schedule articles, newest season first. "Has concluded" notes hold no schedule."""
+def season_articles(feed: str) -> list[ArticleRef]:
+    """Schedule articles, newest season first. "Has concluded" notes hold no schedule.
+
+    Reads the feed's text, so a reply that is no longer JSON names no article and
+    `sync_seasons` reports it, the same as a feed whose fields moved.
+    """
     refs: dict[int, ArticleRef] = {}
-    for path, _id, number, suffix in ARTICLE_LINK.findall(html):
+    for path, _id, number, suffix in ARTICLE_LINK.findall(feed):
         if suffix and "concluded" in suffix:
             continue
         refs.setdefault(int(number), ArticleRef(int(number), f"{ARTICLE_ROOT}{path}"))

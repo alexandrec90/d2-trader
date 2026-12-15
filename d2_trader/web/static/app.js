@@ -164,8 +164,9 @@ async function autosave(event) {
     // The answer is a redirect to a page already on screen, so it is not followed.
     const response = await fetch(form.action, { method: "POST", body, redirect: "manual" });
     saved = response.ok || response.type === "opaqueredirect";
-  } catch {
-    // Offline: not saved.
+  } catch (error) {
+    // Offline, usually. The page says "Not saved" below; the reason goes to the console.
+    console.warn("Autosave failed:", error);
   }
   box.disabled = false;
   if (!saved) {

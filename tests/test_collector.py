@@ -35,9 +35,9 @@ from d2_trader.sources.diablo2io import CATEGORIES
 from d2_trader.sources.http import SourceBlocked
 
 NOW = datetime(2026, 11, 6, tzinfo=UTC)
-NEWS_PATH = "/en-us/feed/diablo-2-resurrected"
+NEWS_PATH = "/en-us/api/feed/diablo-2-resurrected"
 ARTICLE_PATH = "/en-us/article/24316567/diablo-ii-resurrected-ladder-season-16"
-NEWS = f'<a href="{ARTICLE_PATH}">x</a>'
+NEWS = {"contentItems": [{"properties": {"newsPath": ARTICLE_PATH}}]}
 ARTICLE = """
 <p>Ladder Season 15 Ends: Monday, November 9, 11 a.m. PST</p>
 <p>Ladder Season 16 Starts: Friday, November 13, 5 p.m. PST</p>

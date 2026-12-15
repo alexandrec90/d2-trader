@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import httpx
@@ -21,13 +22,31 @@ ARTICLE = """
 <li><strong>Ladder Season 16 Starts</strong>: Friday, November 13, 5 p.m. PST</li>
 </ul>
 """
-NEWS = """
-<a href="https://news.blizzard.com/en-us/article/24246296/diablo-ii-resurrected-ladder-season-13-has-concluded">x</a>
-<a href="/en-us/article/24296140/diablo-ii-resurrected-ladder-season-15-now-live">x</a>
-<a href="/en-us/article/24316567/diablo-ii-resurrected-ladder-season-16">x</a>
-<a href="/en-us/article/24316567/diablo-ii-resurrected-ladder-season-16">again</a>
-<a href="/en-us/article/24243863/rain-annihilation-in-reign-of-the-warlock">x</a>
-"""
+FEED_PATH = "/en-us/api/feed/diablo-2-resurrected"
+
+
+def feed(*slugs: str) -> str:
+    """The news feed's reply, cut to the fields that name an article (2026-12-15)."""
+    items = [
+        {
+            "contentType": "blogs",
+            "properties": {
+                "newsUrl": f"https://news.blizzard.com/en-us/article/{slug}",
+                "newsPath": f"/en-us/article/{slug}",
+            },
+        }
+        for slug in slugs
+    ]
+    return json.dumps({"contentItems": items, "pagination": {"offset": 0, "limit": 15}})
+
+
+NEWS = feed(
+    "24246296/diablo-ii-resurrected-ladder-season-13-has-concluded",
+    "24296140/diablo-ii-resurrected-ladder-season-15-now-live",
+    "24316567/diablo-ii-resurrected-ladder-season-16",
+    "24316567/diablo-ii-resurrected-ladder-season-16",
+    "24243863/rain-annihilation-in-reign-of-the-warlock",
+)
 
 
 def test_schedule_reads_both_boundaries_in_utc():
@@ -84,7 +103,11 @@ def test_articles_are_newest_first_without_concluded_notes():
 
 
 def test_no_season_articles_is_empty():
-    assert season_articles("<a href='/en-us/article/1/other'>x</a>") == []
+    assert season_articles(feed("1/other")) == []
+
+
+def test_a_reply_that_is_not_the_feed_names_no_article():
+    assert season_articles("<html>redesigned</html>") == []
 
 
 def client(pages):
@@ -97,8 +120,9 @@ def client(pages):
 
 
 async def test_fetch_follows_the_newest_article():
+    """Regression: the list came from the `/en-us/feed/` page, which began to answer 404."""
     pages = {
-        "/en-us/feed/diablo-2-resurrected": NEWS,
+        FEED_PATH: NEWS,
         "/en-us/article/24316567/diablo-ii-resurrected-ladder-season-16": ARTICLE,
     }
     async with client(pages) as site:
@@ -108,5 +132,5 @@ async def test_fetch_follows_the_newest_article():
 
 
 async def test_fetch_with_no_articles_says_so():
-    async with client({"/en-us/feed/diablo-2-resurrected": ""}) as site:
+    async with client({FEED_PATH: feed()}) as site:
         assert await fetch_latest_schedule(site, NOW) == ([], None)
