@@ -1,0 +1,22 @@
+request = """
+Please fix Separate problem
+
+(The problem, as put to the owner: every stored Traderie listing has an empty poster name,
+so the filter that hides your own offers, TRADERIE_USERNAME, probably hides nothing.)
+"""
+symptom = """
+None of the 147,065 stored Traderie listings named its poster, so no offer could be
+recognised as the owner's own and left out of the Market page and the deal notifications.
+"""
+asked = "2026-12-16"
+on = "DESKTOP-ML5F3PJ"
+
+# Of the real asks and bids the collector saw in its last 2 hours of running, the share
+# that name who posted them: what the filter compares with the owner's username.
+run = [
+    '''docker exec d2-trader-db-1 psql -U d2_trader -d d2_trader -Atc "select 'offers_naming_their_poster = ' || round(avg(case when coalesce(attrs->>'poster', '') <> '' then 1 else 0 end), 3) from listings where source = 'traderie' and kind in ('ask', 'bid') and last_seen_at >= (select max(last_seen_at) from listings where source = 'traderie') - interval '2 hours'"''',
+]
+
+# It read 0 when asked. Every listing in a real response that day named its seller.
+[measure.offers_naming_their_poster]
+min = 0.98
