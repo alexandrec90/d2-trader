@@ -77,14 +77,19 @@ def test_parse_reads_a_listing():
     assert listing.attrs == {"rarity": "superior", "poster": None}
 
 
-def test_a_listing_names_its_poster_at_the_top_level_or_in_a_user_block():
-    """Seen in a real response: `"username": "Larzuk001"`; where it sits was not."""
-    for raw in (raw_listing(username="Larzuk001"), raw_listing(user={"username": "Larzuk001"})):
-        [listing] = parse_listings({"listings": [raw]}, MARKET, "ask")
-        assert listing.attrs["poster"] == "Larzuk001"
-    assert poster({"user": None}) is None
-    assert poster({"user": "Larzuk001"}) is None
-    assert poster({"username": ""}) is None
+def test_a_listing_names_its_poster_in_its_seller_block():
+    """Regression: the name was looked for at the top level and in a `user` block, which no
+    real response has, so every listing was stored without one. Shape seen 2026-12-16."""
+    seller = {"id": 1, "username": "Larzuk001", "discord": "private", "bio": "private"}
+    raw = raw_listing(seller_id="1", seller=seller)
+    for kind in ("ask", "bid", "sold"):
+        [listing] = parse_listings({"listings": [raw]}, MARKET, kind)
+        assert listing.attrs == {"rarity": "superior", "poster": "Larzuk001"}
+
+
+def test_a_listing_without_a_readable_seller_has_no_poster():
+    for raw in ({}, {"seller": None}, {"seller": "Larzuk001"}, {"seller": {"username": ""}}):
+        assert poster(raw) is None
 
 
 def test_a_listing_links_to_its_own_page_not_the_items():

@@ -165,6 +165,8 @@ value in Ist at once from every rune-for-rune trade since the season began:
 - As for item prices: outliers are down-weighted, quiet days widen the interval, a reset
   lets every value jump, and the noise levels are fitted, not assumed. A rune named in
   fewer than 5 trades keeps its seed (measured 2026-11-06).
+- Identical sales on one day count as at most 5, however many there are: one deal reposted
+  all day (133 times "Lo for a Sur" on 2026-12-14) once cut Sur's value by a quarter.
 
 The **Market** page lists every traded rune's and good's value today, with its value in
 Ber (or how many an Ist buys) and how far its cheapest open offer sits from it. Click one

@@ -102,11 +102,12 @@ def lot_size(raw: dict) -> int:
 def poster(raw: dict) -> str | None:
     """Who posted a listing, by their Traderie username.
 
-    The operator saw `"username": "Larzuk001"` in a listings response on 2026-11-26 but
-    not where it sits, so both a top-level field and a `user` block are read.
+    It sits in the `seller` block: all 50 asks of a real response on 2026-12-16 had it
+    there. Bids and sales come from the same endpoint and are read alike. The rest of that
+    block (contacts, bio) is not kept.
     """
-    user = raw.get("user")
-    name = raw.get("username") or (user.get("username") if isinstance(user, dict) else None)
+    seller = raw.get("seller")
+    name = seller.get("username") if isinstance(seller, dict) else None
     return str(name) if name else None
 
 
