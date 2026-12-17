@@ -1,0 +1,28 @@
+request = """
+Rune prices seem off. Sur is listed at 8.55 ist and Ber at 22.5 but you can make a Ber
+with 2 Sur.
+"""
+symptom = """
+The Market page valued Ber at 22.3 Ist and Sur at 8.5, so a Ber read as 2.6 Sur though the
+cube makes one from 2. Sur's own sales that week were at 12 Ist, 2 Lo or 3 Ohm.
+"""
+asked = "2026-12-15"
+on = "DESKTOP-ML5F3PJ"
+
+# Both read what the Market page shows: the fitted values the rates job stores hourly for
+# the operator's market (softcore ladder RotW), and the real sales they were fitted from.
+run = [
+    '''docker exec d2-trader-db-1 psql -U d2_trader -d d2_trader -Atc "select 'ber_over_two_sur = ' || round(((runes->'paths'->'ber'->-1->>1)::numeric / (2 * (runes->'paths'->'sur'->-1->>1)::numeric)), 3) from value_snapshots where market_id = 1"''',
+    '''docker exec d2-trader-db-1 psql -U d2_trader -d d2_trader -Atc "select 'sur_over_its_ist_sales = ' || round(((select (runes->'paths'->'sur'->-1->>1)::numeric from value_snapshots where market_id = 1) / percentile_cont(0.5) within group (order by (l.alternatives->0->0->>1)::numeric / greatest(l.quantity, 1))::numeric), 3) from listings l join items i on i.id = l.item_id where l.source = 'traderie' and l.kind = 'sold' and l.market_id = 1 and lower(i.name) in ('sur', 'sur rune') and l.observed_at >= now() - interval '7 days' and json_array_length(l.alternatives) = 1 and json_array_length(l.alternatives->0) = 1 and l.alternatives->0->0->>0 = 'ist'"''',
+]
+
+# A Ber costs at most the 2 Sur that make it. The 5% is the model's own 95% interval. It
+# read 1.31 when asked.
+[measure.ber_over_two_sur]
+max = 1.05
+
+# Sur's value against the median of its own sales for Ist over the last 7 days, so the
+# ratio above cannot be met by moving Ber down to a wrong Sur. It read 0.71 when asked.
+[measure.sur_over_its_ist_sales]
+min = 0.85
+max = 1.15

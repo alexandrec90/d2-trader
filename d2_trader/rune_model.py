@@ -27,6 +27,12 @@ but every plausible set on a grid is weighted by its likelihood and the results 
 so doubt about them widens the interval. A rune nobody trades keeps its seed, with an
 interval that says so.
 
+Identical sales on one day are not independent opinions. On 2026-12-14 "Lo for a Sur" sold
+133 times, every few minutes all day, as one trader reposting a deal would; counted one by
+one those sales took Sur from 11.1 Ist to 8.3 overnight, while Sur still sold for 12. No
+sale stored before 2026-12-16 names its poster, so sales alike in day, lot and payment are
+read as one whose weight grows with their number only up to a ceiling (`repeat_weight`).
+
 How honest the 95% interval is, on simulated webs of runes on random walks (60 days,
 seven trading pairs, 0-3 trades a pair a day, 12% noise; 20 runs): it held the true
 value on 93% of rune-days on average (worst run 84%) with clean trades, and 89% (worst
@@ -34,6 +40,7 @@ value on 93% of rune-days on average (worst run 84%) with clean trades, and 89% 
 """
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -56,6 +63,11 @@ LEVEL_STEPS = (0.01, 0.02, 0.04, 0.08)
 SHARED_SHARES = (0.0, 0.6)
 # Spaced ~1.5x apart: at 2x, simulated intervals held the truth on 91% of days, not 93%.
 TRADE_NOISE = (0.05, 0.08, 0.12, 0.18, 0.27, 0.4)
+# How alike the errors of identical same-day sales are: no number of them outweighs
+# 1 / REPEAT_CORRELATION = 5 independent sales. Replayed on Season 16's 31,646 sales, every
+# ceiling from 1 to 20 put Ber within 2 Sur, and 5 foretold the next day's Ist prices best
+# of them: 10.2% off on average, against 9.2% with no ceiling, which follows a rise faster.
+REPEAT_CORRELATION = 0.2
 
 
 @dataclass(frozen=True, order=True)
@@ -155,7 +167,20 @@ def _update(x, cov, trade: Trade, noise_var: float):
     return x, cov, loglik
 
 
-def _filter(by_day, days, prior, candidate: Candidate, breaks):
+def repeat_weight(count: int) -> float:
+    """How many independent sales `count` identical ones are worth (Kish's design effect)."""
+    return count / (1 + REPEAT_CORRELATION * (count - 1))
+
+
+def weighted_readings(trades: Iterable[Trade]) -> dict[date, list[tuple[Trade, float]]]:
+    """Each day's distinct trades, each with the weight of all its repeats."""
+    readings: dict[date, list[tuple[Trade, float]]] = {}
+    for trade, count in sorted(Counter(trades).items()):
+        readings.setdefault(trade.day, []).append((trade, repeat_weight(count)))
+    return readings
+
+
+def _filter(readings, days, prior, candidate: Candidate, breaks):
     q = process_noise(candidate)
     jump = BREAK_VAR * np.eye(len(STATE_RUNES))
     x, cov = prior.copy(), PRIOR_VAR * np.eye(len(STATE_RUNES))
@@ -164,8 +189,8 @@ def _filter(by_day, days, prior, candidate: Candidate, breaks):
         if i:
             cov = cov + q + (jump if day in breaks else 0.0)
         predicted.append(cov)
-        for trade in by_day.get(day, ()):
-            x, cov, term = _update(x, cov, trade, candidate.noise**2)
+        for trade, weight in readings.get(day, ()):
+            x, cov, term = _update(x, cov, trade, candidate.noise**2 / weight)
             loglik += term
         filtered.append((x, cov))
     return filtered, predicted, loglik
@@ -253,7 +278,8 @@ def _fit_cached(
         by_day.setdefault(trade.day, []).append(trade)
     prior = np.array([math.log(seeds[r]) for r in STATE_RUNES])
 
-    runs = [_filter(by_day, days, prior, c, breaks) for c in grid()]
+    readings = weighted_readings(kept)
+    runs = [_filter(readings, days, prior, c, breaks) for c in grid()]
     mean, spread = _blend(runs, len(days))
     paths = _paths(days, by_day, mean, spread)
     return RuneFit(paths, _direct(kept), len(kept), _observed(kept, paths, first))

@@ -9,6 +9,7 @@ import pytest
 
 from d2_trader.currency import SEED_RATES
 from d2_trader.rune_model import (
+    REPEAT_CORRELATION,
     STATE_RUNES,
     Candidate,
     Trade,
@@ -16,8 +17,10 @@ from d2_trader.rune_model import (
     grid,
     implied_value,
     process_noise,
+    repeat_weight,
     trade_from,
     weigh,
+    weighted_readings,
 )
 
 START = date(2026, 9, 1)
@@ -185,6 +188,48 @@ def test_bait_trades_are_down_weighted():
     trades = [sale(rng, n, "lo", 6.0, "ist", 1.0) for n in range(20) for _ in range(4)]
     trades += [Trade(day(n), "lo", 1, (("ist", 60.0),)) for n in range(0, 20, 4)]
     assert fit_runes(trades, SEED_RATES, until=day(19)).today()["lo"] == pytest.approx(6, rel=0.1)
+
+
+def test_one_deal_reposted_all_day_does_not_outvote_the_market():
+    """2026-12-14: 133 sales of "Lo for a Sur" took Sur from 11 Ist to 8.3 overnight, while
+    Sur still sold for 12 and a Ber, which the cube makes from 2 Sur, for 24."""
+    rng = random.Random(13)
+    trades = []
+    for n in range(20):
+        trades += [sale(rng, n, "sur", 12.0, "ist", 1.0, 0.1) for _ in range(4)]
+        trades += [sale(rng, n, "lo", 7.0, "ist", 1.0, 0.1) for _ in range(4)]
+        trades += [sale(rng, n, "ber", 24.0, "ist", 1.0, 0.1) for _ in range(4)]
+    trades += [Trade(day(19), "lo", 1, (("sur", 1.0),))] * 133
+    today = fit_runes(trades, SEED_RATES, until=day(19)).today()
+    assert today["sur"] == pytest.approx(12, rel=0.08)
+    assert today["lo"] == pytest.approx(7, rel=0.08)
+    assert today["ber"] <= 2 * today["sur"] * 1.08
+
+
+def test_repeats_add_weight_only_up_to_a_ceiling():
+    assert repeat_weight(1) == 1.0
+    assert 1.0 < repeat_weight(2) < 2.0
+    assert repeat_weight(20) < repeat_weight(133) < 1 / REPEAT_CORRELATION
+
+
+def test_only_sales_alike_in_day_lot_and_payment_are_repeats():
+    lo = Trade(day(0), "lo", 1, (("sur", 1.0),))
+    others = [
+        Trade(day(1), "lo", 1, (("sur", 1.0),)),
+        Trade(day(0), "lo", 2, (("sur", 1.0),)),
+        Trade(day(0), "lo", 1, (("ist", 7.0),)),
+    ]
+    readings = weighted_readings([lo, *others, lo])
+    assert dict(readings[day(0)]) == {lo: repeat_weight(2), others[1]: 1.0, others[2]: 1.0}
+    assert readings[day(1)] == [(others[0], 1.0)]
+
+
+def test_every_repeat_is_still_counted_and_drawn():
+    """Weight is the model's business: the page still says how many sales there were."""
+    trades = [Trade(day(0), "lo", 1, (("ist", 6.0),))] * 7
+    fit = fit_runes(trades, SEED_RATES, until=day(0))
+    assert fit.trades == fit.direct["lo"] == len(fit.observed["lo"]) == 7
+    assert fit.paths["lo"][0].observations == 7
 
 
 def test_a_reset_lets_the_value_jump():
