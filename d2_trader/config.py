@@ -52,17 +52,6 @@ class Settings(BaseSettings):
     # offers they can take, so the Market page leaves them out. Empty keeps all.
     traderie_username: str = "rakanishoes"
 
-    # Terror zones, from d2runewizard.com's open tracker API (README, "Data sources").
-    terror_zones_enabled: bool = True
-    # Zones change every 30 minutes, so two checks a slot, by the operator's choice
-    # (2026-12-02). Its cache lives 30s to a few minutes; the next zone is known for most
-    # of a slot.
-    terror_zone_poll_minutes: int = 15
-    # A reading this soon after a change may still be the last slot's.
-    terror_zone_settle_minutes: int = 3
-    d2runewizard_min_interval_s: float = 5.0
-    # Which zones notify is picked on the Terror zones page and stored, not set here.
-
     # Rune deals, the operator's ask (2026-12-01): after each rates run, a notification for
     # every open offer of a watched rune (2026-12-15), `rune_deal_floor` or higher, at least
     # `rune_deal_discount` under the model's estimate, once per offer. Bait prices

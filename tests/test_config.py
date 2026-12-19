@@ -27,11 +27,10 @@ def test_requests_are_spread_out_by_default():
     assert Settings(_env_file=None, database_url="x").pace_jitter > 0
 
 
-def test_terror_zones_are_on_by_default_and_their_picks_are_not_a_setting():
-    defaults = Settings(_env_file=None, database_url="x")
-    assert defaults.terror_zones_enabled is True
-    # Picked on the Terror zones page and stored; an old TERROR_ZONE_WATCH is ignored.
-    assert not hasattr(defaults, "terror_zone_watch")
+def test_an_old_env_naming_the_retired_terror_zone_watch_still_starts():
+    # Retired with d2runewizard's tracker (2026-12-18): a `.env` that still sets it is ignored.
+    defaults = Settings(_env_file=None, database_url="x", terror_zones_enabled=True)
+    assert not hasattr(defaults, "terror_zones_enabled")
 
 
 def test_the_operators_rune_deals_are_mal_and_up_at_ten_percent_by_default():
@@ -52,16 +51,9 @@ def test_a_rune_deal_floor_that_is_no_rune_fails_at_startup():
         Settings(_env_file=None, database_url="x", rune_deal_floor="Mall")
 
 
-def test_terror_zones_are_polled_no_faster_than_the_trackers_cache():
-    # d2runewizard's fair use: never more often than its minimum cache TTL, 30s.
-    assert Settings(_env_file=None, database_url="x").terror_zone_poll_minutes * 60 >= 30
-
-
 def test_the_operators_poll_intervals_are_the_defaults():
     defaults = Settings(_env_file=None, database_url="x")
     assert defaults.traderie_poll_minutes == 30
-    # Two checks per 30-minute terror zone slot.
-    assert defaults.terror_zone_poll_minutes == 15
 
 
 def test_get_settings_is_cached():

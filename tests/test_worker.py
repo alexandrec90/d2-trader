@@ -74,7 +74,6 @@ def test_every_source_has_a_job(settings):
         "traderie",
         "rates",
         "goods",
-        "terror_zones",
     }
 
 
@@ -300,13 +299,6 @@ def test_each_job_knows_whether_its_source_is_on(settings):
     assert specs["rates"].enabled is settings.traderie_enabled
     assert specs["catalog"].enabled is settings.diablo2io_enabled
     assert specs["seasons"].enabled is True
-    assert specs["terror_zones"].enabled is settings.terror_zones_enabled
-
-
-def test_terror_zones_are_checked_on_their_own_short_schedule(settings):
-    specs = {spec.name: spec for spec in job_specs(settings)}
-    assert specs["terror_zones"].every == timedelta(minutes=settings.terror_zone_poll_minutes)
-    assert not specs["terror_zones"].collects_prices
 
 
 async def test_only_price_jobs_care_about_new_watches(sessions, settings):
