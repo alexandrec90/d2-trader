@@ -1,0 +1,37 @@
+request = """
+Please fix Separate problem
+
+(The problem, as put to the owner: every stored Traderie listing has an empty poster name,
+so the filter that hides your own offers, TRADERIE_USERNAME, probably hides nothing.)
+"""
+symptom = """
+The owner's own Traderie offers were never recognised, so the Market page could list them
+as deals and the deal notifications could announce them. #120 now reads each offer's
+poster; on 2026-12-19 every offer collected in the last 3 hours named one, but the owner
+had no offer up, so no own offer had yet been left out where the owner would see it.
+"""
+asked = "2026-12-16"
+# The stack and its database moved here from DESKTOP-ML5F3PJ on 2026-12-14 (devkit's
+# `devkit.dashboardHost`); that PC's database is a stale copy.
+on = "DESKTOP-B9FC8VP"
+# Only the owner posting an offer brings this about.
+case = "own_open_offers"
+
+# The owner's own asks the collector still sees in the operator's market (softcore ladder
+# RotW, market 1); `rakanishoes` is the stack's TRADERIE_USERNAME.
+run = [
+    '''docker exec d2-trader-db-1 psql -U d2_trader -d d2_trader -Atc "select 'own_open_offers = ' || count(*) from listings where source = 'traderie' and kind = 'ask' and market_id = 1 and lower(attrs->>'poster') = 'rakanishoes' and last_seen_at > now() - interval '3 hours'"''',
+    '''{python} -c "import subprocess as s, urllib.request as u, re; q = 'select id from listings where source = $$traderie$$ and kind = $$ask$$ and market_id = 1 and lower(attrs->>$$poster$$) = $$rakanishoes$$ and last_seen_at > now() - interval $$3 hours$$'; ids = set(s.run(['docker', 'exec', 'd2-trader-db-1', 'psql', '-U', 'd2_trader', '-d', 'd2_trader', '-Atc', q], capture_output=True, text=True, check=True).stdout.split()); page = u.urlopen('http://127.0.0.1:8010/market?all=1', timeout=300).read().decode(); print('own_offers_on_market_page =', len(ids & set(re.findall(r'/listings/(\d+)/open', page))))"''',
+    '''docker exec d2-trader-db-1 psql -U d2_trader -d d2_trader -Atc "select 'own_offers_notified = ' || count(*) from notifications n where n.created_at >= '2026-12-19' and split_part(n.dedupe_key, ':', 1) in ('rune-deal', 'watch-deal') and split_part(n.dedupe_key, ':', 2) in (select id::text from listings where source = 'traderie' and lower(attrs->>'poster') = 'rakanishoes')"''',
+]
+
+[measure.own_open_offers]
+min = 1
+
+# Every discount on the Market page ("all"), not only what the holdings can pay for.
+[measure.own_offers_on_market_page]
+max = 0
+
+# Rune and watch deal notifications sent for one of the owner's own offers.
+[measure.own_offers_notified]
+max = 0

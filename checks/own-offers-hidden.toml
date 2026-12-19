@@ -9,7 +9,9 @@ None of the 147,065 stored Traderie listings named its poster, so no offer could
 recognised as the owner's own and left out of the Market page and the deal notifications.
 """
 asked = "2026-12-16"
-on = "DESKTOP-ML5F3PJ"
+# The stack and its database moved here from DESKTOP-ML5F3PJ on 2026-12-14 (devkit's
+# `devkit.dashboardHost`); that PC's database is a stale copy.
+on = "DESKTOP-B9FC8VP"
 
 # Of the real asks and bids the collector saw in its last 2 hours of running, the share
 # that name who posted them: what the filter compares with the owner's username.
