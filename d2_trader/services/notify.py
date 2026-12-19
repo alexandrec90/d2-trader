@@ -28,7 +28,7 @@ QUEUED = "queued"
 # How many messages a digest names before "and N more".
 DIGEST_SHOWN = 3
 # Which kinds lead a digest: the operator's own rules first, then money, then the calendar.
-KIND_RANK = ("price", "rune_deal", "watch_deal", "terror_zone", "season", "source")
+KIND_RANK = ("price", "rune_deal", "watch_deal", "season", "source")
 
 Sender = Callable[[str, str], bool]
 

@@ -53,7 +53,6 @@ Read this before changing what the collectors do. Each source's rules were check
 | diablo2.io | Item catalog; a second opinion on season dates (its sales are not collected) | Automatic, weekly, inside its robots.txt, one page a minute |
 | Traderie | Live asks, bids and completed trades, per market | Automatic, every 30 minutes, when `TRADERIE_ENABLED=true` |
 | d2jsp | Forum gold prices | **Not collected** |
-| d2runewizard.com | The online terror zone, now and next | Automatic, every 15 minutes, through its open API |
 
 **Traderie is on, by the operator's decision.** Its
 [Terms of Service](https://traderie.com/termsofservice), section 4, say you agree not to
@@ -69,16 +68,14 @@ botting or automation of any features within d2jsp", including page refreshing, 
 forums sit behind a bot challenge. The dashboard had an Import page for pasting its
 prices by hand; it went unused and was removed on 2026-12-02.
 
-**Terror zones come from d2runewizard.com**, checked 2026-11-30. Its tracker API is
-offered for integrations ([fair use](https://d2runewizard.com/integration)): link back
-to the tracker wherever the data shows (the footer does), poll no faster than its cache,
-keep the data in this app. Its zones are player reports, so a wrong or late "next" is
-possible. A zone ticked on the **Terror zones** page sends a notification when it is next
-or up, its times on US Eastern time (EST, or EDT in summer). Two
-alternatives were ruled out. d2emu.com's Terms forbid scraping and API use without
-permission, and its page encodes zone names against bots. And the rotation computed from
-the game's `desecratedzones.json` is the offline plan: online servers use another seed,
-and it disagreed with Battle.net on the day it was checked.
+**Terror zones are no longer watched** (retired 2026-12-18). They came from
+d2runewizard.com's open tracker API, which has answered `503 {"error":"No terror zone
+data yet"}` since mid-December, so the Terror zones page, its notifications and the
+`terror_zone_watches` table went with it. No replacement is open to this app: d2emu.com's
+Terms forbid scraping and API use without permission, d2tz.info's API needs a token, and
+the rotation computed from the game's `desecratedzones.json` is the offline plan, which
+disagreed with Battle.net when checked on 2026-11-30. A d2tz.info token would be the way
+back.
 
 **A site that refuses this app is left alone.** `d2_trader/sources/http.py` is the only
 HTTP path. It honours robots.txt, identifies itself honestly, and waits a random gap
@@ -241,7 +238,7 @@ range. Ethereal and non-ethereal copies can be separated per watch.
 
 Notifications are pushed through devkit's shared sender (`d2_trader/devkit_notify.py`,
 vendored), which reaches the phone and the workstation, at most once per worker cycle: one
-push names the top three (your rules first, then deals, then terror zones and the
+push names the top three (your rules first, then deals, then the
 calendar) and says how many more fired. The dashboard has no inbox of its own. It
 uses the PC's `DEVKIT_NTFY_TOPIC` user variable, which `docker-compose.yml` passes into the
 containers; this app has no channel settings of its own. With no topic set, nothing is

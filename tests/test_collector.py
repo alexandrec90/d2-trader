@@ -30,7 +30,6 @@ from d2_trader.services.rates import load_rates, rate_rows
 from d2_trader.services.rune_values import fit_market, rune_item
 from d2_trader.services.snapshots import goods_fit_to_json, load_snapshot
 from d2_trader.services.watch import add_watch, enabled_watches
-from d2_trader.services.zone_watch import save_watched_zones
 from d2_trader.sources.diablo2io import CATEGORIES
 from d2_trader.sources.http import SourceBlocked
 
@@ -424,63 +423,3 @@ async def test_a_season_milestone_is_sent_once(session, settings):
     soon = datetime(2026, 11, 8, tzinfo=UTC)
     assert await collector.send_season_events(session, soon) == 1
     assert await collector.send_season_events(session, soon) == 0
-
-
-TZ_PATH = "/api/trackers/terror-zone"
-TZ_MID_SLOT = datetime(2026, 11, 30, 19, 51, tzinfo=UTC)
-
-
-def tracker(current, upcoming, seen=None):
-    return transport({TZ_PATH: (200, {"current": current, "next": upcoming})}, seen)
-
-
-async def test_a_watched_next_terror_zone_is_sent_once(session, settings):
-    reply = tracker("Blood Moor and Den of Evil", "Chaos Sanctuary")
-    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 1
-    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 0
-    [row] = (await session.execute(select(Notification))).scalars()
-    assert row.kind == "terror_zone"
-    assert row.title == "Terror zone next: Chaos Sanctuary"
-    assert row.url == "https://d2runewizard.com/terror-zone-tracker"
-
-
-async def test_the_zone_announced_as_next_is_not_announced_again_once_up(session, settings):
-    coming = tracker("Jail", "Travincal")
-    await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, coming)
-    up = tracker("Travincal", "Jail")
-    later = datetime(2026, 11, 30, 20, 10, tzinfo=UTC)
-    assert await collector.watch_terror_zones(session, settings, later, up) == 0
-
-
-async def test_unwatched_terror_zones_send_nothing(session, settings):
-    reply = tracker("Blood Moor and Den of Evil", "Arcane Sanctuary")
-    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 0
-
-
-async def test_the_terror_zones_watched_are_the_ones_picked_on_the_page(session, settings):
-    await save_watched_zones(session, {"cow-level"})
-    reply = tracker("Travincal", "Moo Moo Farm")
-    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 1
-    [row] = (await session.execute(select(Notification))).scalars()
-    assert row.title == "Terror zone next: Moo Moo Farm"
-    assert row.body == "Moo Moo Farm, from 3:00 PM to 3:30 PM EST."
-
-
-async def test_with_no_zone_picked_no_terror_zone_is_sent(session, settings):
-    await save_watched_zones(session, set())
-    reply = tracker("Travincal", "Chaos Sanctuary")
-    assert await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply) == 0
-
-
-async def test_switched_off_terror_zones_make_no_requests(session, settings):
-    seen = []
-    off = settings.model_copy(update={"terror_zones_enabled": False})
-    with pytest.raises(SourceDisabled, match="TERROR_ZONES_ENABLED"):
-        await collector.watch_terror_zones(session, off, TZ_MID_SLOT, tracker("x", "y", seen))
-    assert seen == []
-
-
-async def test_a_changed_tracker_reply_fails_the_run(session, settings):
-    reply = transport({TZ_PATH: (200, {"zones": []})})
-    with pytest.raises(ValueError, match="no terror zone"):
-        await collector.watch_terror_zones(session, settings, TZ_MID_SLOT, reply)

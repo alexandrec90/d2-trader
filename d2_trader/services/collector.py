@@ -2,12 +2,11 @@
 
 import random
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from d2_trader import terror_zones
 from d2_trader.config import Settings
 from d2_trader.currency import GOODS
 from d2_trader.markets import MarketKey
@@ -24,8 +23,7 @@ from d2_trader.services.rates import store_derived_rates
 from d2_trader.services.rune_values import fit_market, rune_item
 from d2_trader.services.snapshots import save_snapshot
 from d2_trader.services.watch import enabled_watches
-from d2_trader.services.zone_watch import watched_zones
-from d2_trader.sources import blizzard, d2runewizard, diablo2io, traderie
+from d2_trader.sources import blizzard, diablo2io, traderie
 from d2_trader.sources.http import Pace, PoliteClient, RobotsDenied, SourceBlocked
 
 
@@ -236,25 +234,6 @@ async def sync_seasons(
     if not official:
         raise ValueError("no schedule found on Blizzard's news: the article format may have moved")
     return len(official)
-
-
-async def watch_terror_zones(
-    session: AsyncSession, settings: Settings, now: datetime, transport=None
-) -> int:
-    """Tell the operator when a watched terror zone is next, or up. Returns messages sent."""
-    if not settings.terror_zones_enabled:
-        raise SourceDisabled("off: set TERROR_ZONES_ENABLED=true to watch terror zones")
-    async with _client(settings, settings.d2runewizard_min_interval_s, transport) as client:
-        zones = await d2runewizard.fetch_tracker(client)
-    settle = timedelta(minutes=settings.terror_zone_settle_minutes)
-    watched = await watched_zones(session)
-    sent = 0
-    for alert in terror_zones.zone_alerts(zones, watched, now, settle):
-        message = Message(
-            "terror_zone", alert.key, alert.title, alert.body, d2runewizard.PROVIDED_BY
-        )
-        sent += await deliver(session, message)
-    return sent
 
 
 async def send_season_events(session: AsyncSession, now: datetime) -> int:
