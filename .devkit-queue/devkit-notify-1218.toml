@@ -2,8 +2,10 @@
 # the containers, so alerts go out through devkit's shared sender. A compose edit is the
 # one thing `release.py` cannot deploy: the running `app` and `worker` keep their old
 # environment, and push nothing, until they are recreated.
+# Re-queued from devkit-notify-1202, which stopped on a PC without the topic: the `env:`
+# condition now holds the task on each PC until the person has set it there.
 on = "every-machine"
-when = "merged"
+when = "env:DEVKIT_NTFY_TOPIC"
 agent = """
 Recreate d2-trader's `app` and `worker` containers so they receive the PC's
 DEVKIT_NTFY_TOPIC. Work on this PC only.
@@ -14,9 +16,8 @@ d2-trader's stack on a PC that is not already running it.
 
 If it is running: bring the static d2-trader checkout to origin/main if it is behind and
 clean. Confirm DEVKIT_NTFY_TOPIC is set for the user on this PC (process environment, or
-HKCU\\Environment) without printing its value. If it is not set, stop and report that,
-since devkit sets it per PC. Otherwise run `docker compose up -d app worker` there, from a
-shell that has the variable in its environment, then confirm with
+HKCU\\Environment) without printing its value. Then run `docker compose up -d app worker`
+there, from a shell that has the variable in its environment, then confirm with
 `docker compose exec -T worker printenv DEVKIT_NTFY_TOPIC` that it is non-empty (report
 only that it is non-empty, never the value).
 
