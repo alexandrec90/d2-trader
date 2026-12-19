@@ -7,7 +7,9 @@ The Market page valued Ber at 22.3 Ist and Sur at 8.5, so a Ber read as 2.6 Sur 
 cube makes one from 2. Sur's own sales that week were at 12 Ist, 2 Lo or 3 Ohm.
 """
 asked = "2026-12-15"
-on = "DESKTOP-ML5F3PJ"
+# The stack and its database moved here from DESKTOP-ML5F3PJ on 2026-12-14 (devkit's
+# `devkit.dashboardHost`); that PC's database is a stale copy.
+on = "DESKTOP-B9FC8VP"
 
 # Both read what the Market page shows: the fitted values the rates job stores hourly for
 # the operator's market (softcore ladder RotW), and the real sales they were fitted from.
