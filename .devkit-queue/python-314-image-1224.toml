@@ -1,0 +1,25 @@
+# The Dockerfile's base image moved from python:3.12-slim to python:3.14-slim. A
+# Dockerfile edit is the one thing `release.py` cannot deploy: a container keeps the
+# interpreter its image was built with until the image is rebuilt.
+on = "every-machine"
+agent = """
+Rebuild d2-trader's image on Python 3.14. Work on this PC only, in the static d2-trader
+checkout, never a worktree.
+
+Run `docker ps -a --filter name=d2-trader --format "{{.Names}} {{.Status}}"`. If there is
+no d2-trader `app` or `worker` container, running or stopped, there is nothing to do: say
+so in the intent and stop. A lone `db` container is a test database, not the stack.
+
+Otherwise note which of `app` and `worker` are running, and bring the checkout to
+origin/main if it is behind and clean. Then:
+
+- If either is running, run `docker compose up -d --build` with the names of the running
+  ones after it, so a service somebody stopped stays stopped.
+- Then run `docker compose up --no-start --build app worker`, which recreates a stopped
+  one on the new image without starting it. devkit's dashboard gateway stops `app` when it
+  is idle and starts it on the next request, so a stopped `app` is normal.
+
+Finished looks like `docker compose run --rm --no-deps app python --version` printing
+Python 3.14, and the services that were running before running again. Delete no volume
+and do not recreate `db`.
+"""
