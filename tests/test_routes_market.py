@@ -289,6 +289,16 @@ async def test_an_offer_posted_beyond_the_max_age_is_not_open(session, settings,
     assert [row.external_id for _, row in found] == ["new-ask"]
 
 
+async def test_a_wrong_deal_still_shows_the_picked_items_offers(session, settings, make_listing):
+    now = utcnow()
+    await store_market(session, make_listing, now)
+    ask = PageAsk(item=DEEP, give="2 nonsense", get="1 ist")
+    found = await offers_context(session, MarketKey(), settings, ask, now)
+    assert found["chosen"] is not None and found["chosen"].key == DEEP
+    assert found["deal"] is None and found["deal_error"]
+    assert DEEP in found["asks"] and found["others"]
+
+
 # --- the page --------------------------------------------------------------------------
 
 
