@@ -22,6 +22,13 @@ async def test_the_footer_credits_diablo2io(client):
     assert "Data courtesy of" in (await client.get("/")).text
 
 
+async def test_every_page_links_a_tab_icon_that_is_served(client):
+    assert 'rel="icon" href="/static/favicon.svg"' in (await client.get("/")).text
+    icon = await client.get("/static/favicon.svg")
+    assert icon.status_code == 200
+    assert icon.headers["content-type"].startswith("image/svg+xml")
+
+
 async def test_api_docs_are_not_published(sessions, settings):
     app = create_app(sessions, settings)
     assert app.docs_url is None
