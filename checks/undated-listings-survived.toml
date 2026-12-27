@@ -1,0 +1,31 @@
+# An acceptance check (devkit's `scripts/acceptance.py`, `.claude/rules/local-e2e.md`),
+# deferred by robo QA for #164: the owner has the collector off, so no answer of Traderie's
+# has reached the new parser yet.
+
+request = "A Traderie listing with no `updated_at` is left out, and no longer ends the run: the rates and goods runs store the other listings (#164)."
+symptom = "On 2026-12-26 `KeyError: 'updated_at'` ended the rates run and the goods run, and neither stored a listing."
+asked = "2026-12-27"
+# The PC whose QA was deferred to this check: devkit judges the deferral from that PC's own
+# results. The stack runs on desktop-b9fc8vp, read over ssh: devkit holds the check while
+# that PC is off.
+on = "DESKTOP-900MT6F"
+# The collector's setting in devkit's dashboard, as checks/own-offers-left-out.toml reads it.
+owner_switch = ['ssh -n -o BatchMode=yes -o ConnectTimeout=20 desktop-b9fc8vp "python C:/Users/alexa/vs-code/d2-trader/checks/own_offers.py switch"']
+# Only real answers count, and they come once the owner turns the collector on.
+case = "jobs_storing_listings"
+
+run = ['ssh -o BatchMode=yes -o ConnectTimeout=20 desktop-b9fc8vp "docker exec -i d2-trader-db-1 psql -U d2_trader -d d2_trader -At -v ON_ERROR_STOP=1" < "{checkout}/checks/undated_listings.sql"']
+
+# Of the two jobs, `rates` and `goods`: the latest run succeeded and stored listings.
+[measure.jobs_storing_listings]
+min = 2
+
+# The latest run failed over `updated_at`, whether as before or because no listing on a page
+# has one. The second names the fields that did come, in `source_runs.detail`, and still
+# leaves the owner without prices.
+[measure.jobs_ended_by_undated_listings]
+max = 0
+
+# The latest run says it succeeded, and stored no listing.
+[measure.jobs_storing_nothing]
+max = 0
