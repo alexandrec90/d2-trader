@@ -5,6 +5,7 @@ automated access, so the collector refuses to run without that setting; read REA
 "Data sources", before setting it. The API is undocumented, and may change without notice.
 """
 
+import logging
 from collections import defaultdict
 from datetime import datetime
 
@@ -13,6 +14,11 @@ from d2_trader.markets import GAME_VERSIONS, MarketKey
 from d2_trader.sources.http import PoliteClient
 from d2_trader.sources.types import ParsedListing
 
+log = logging.getLogger(__name__)
+
+# How many undated listings, with no dated one beside them, mean the API has changed. An
+# item with one or two listings, both undated, does not say so.
+UNDATED_LIMIT = 5
 SOURCE = "traderie"
 API = "https://traderie.com/api/diablo2resurrected"
 SITE = "https://traderie.com/diablo2resurrected"
@@ -111,13 +117,28 @@ def poster(raw: dict) -> str | None:
     return str(name) if name else None
 
 
+class ShapeChanged(ValueError):
+    """Traderie answered, but no listing in the answer has a field this parser needs."""
+
+
 def parse_listings(payload: dict, market: MarketKey, kind: str) -> list[ParsedListing]:
-    """Listings with a stated price. "Make offer" ones carry no price to learn from."""
+    """Listings with a stated price. "Make offer" ones carry no price to learn from.
+
+    One with no `updated_at` is left out: when it was posted decides what is still open and
+    which day a sale counts for, so a made-up time would be a wrong price. On 2026-12-26
+    one such listing ended the whole run, and nothing was stored. When every listing lacks
+    it (`UNDATED_LIMIT` or more) the API has changed, and storing nothing quietly would hide
+    that: `ShapeChanged` names the fields that did come, which is what a fix needs to read.
+    """
     parsed = []
+    undated: list[dict] = []
     for raw in payload.get("listings") or []:
         props = _properties(raw)
         prices = raw.get("prices") or []
         if not prices or not in_market(props, market):
+            continue
+        if not raw.get("updated_at"):
+            undated.append(raw)
             continue
         parsed.append(
             ParsedListing(
@@ -133,6 +154,12 @@ def parse_listings(payload: dict, market: MarketKey, kind: str) -> list[ParsedLi
                 attrs={"rarity": props.get("Rarity"), "poster": poster(raw)},
             )
         )
+    if undated:
+        fields = ", ".join(sorted({name for raw in undated for name in raw}))
+        said = f"{len(undated)} of {len(undated) + len(parsed)} listings have no updated_at"
+        if not parsed and len(undated) >= UNDATED_LIMIT:
+            raise ShapeChanged(f"{said}; their fields are {fields}")
+        log.warning("traderie: left out: %s; their fields are %s", said, fields)
     return parsed
 
 
