@@ -5,12 +5,15 @@ terms forbid automated access, and live collection is off unless the operator en
 """
 
 import httpx
+import pytest
 
 from d2_trader.markets import MarketKey
 from d2_trader.sources.http import Pace, PoliteClient
 from d2_trader.sources.traderie import (
     lot_size,
     RUNE_ITEM_IDS,
+    UNDATED_LIMIT,
+    ShapeChanged,
     alternatives_from,
     fetch_listings,
     find_item_id,
@@ -152,6 +155,33 @@ def test_a_price_without_stock_buys_the_whole_lot():
 def test_empty_payloads_parse_to_nothing():
     assert parse_listings({}, MARKET, "ask") == []
     assert parse_listings({"listings": None}, MARKET, "ask") == []
+
+
+def undated(**overrides):
+    raw = raw_listing(**overrides)
+    del raw["updated_at"]
+    return raw
+
+
+def test_a_listing_with_no_time_does_not_cost_the_others(caplog):
+    """Regression, 2026-12-26: `KeyError: 'updated_at'` ended the rates and the goods runs,
+    and neither stored anything."""
+    raws = [undated(id="1"), raw_listing(id="2", updated_at=None), raw_listing(id="3")]
+    [listing] = parse_listings({"listings": raws}, MARKET, "ask")
+    assert listing.external_id == "3"
+    assert "2 of 3 listings have no updated_at" in caplog.text
+
+
+def test_a_few_undated_listings_alone_are_left_out():
+    raws = [undated()] * (UNDATED_LIMIT - 1)
+    assert parse_listings({"listings": raws}, MARKET, "ask") == []
+
+
+def test_a_page_with_no_time_at_all_fails_naming_the_fields_and_no_value():
+    raws = [undated(renamed_at="private")] * UNDATED_LIMIT
+    with pytest.raises(ShapeChanged, match=r"amount, id, .*renamed_at") as failed:
+        parse_listings({"listings": raws}, MARKET, "ask")
+    assert "private" not in str(failed.value)
 
 
 def test_rune_ids_cover_the_runes_that_carry_trades():
