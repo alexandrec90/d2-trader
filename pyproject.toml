@@ -4,8 +4,13 @@ version = "0.1.0"
 description = "D2R item prices per market, with watchlists and threshold alerts, built around ladder resets"
 requires-python = ">=3.12"
 dependencies = [
-  "sqlalchemy[asyncio]>=2.0",
-  "psycopg[binary]>=3.2",
+  # Each of these two is listed twice on purpose. Dependabot looks a `name[extra]` up in
+  # `uv.lock` under that whole name, finds no version and never updates it
+  # (dependabot-core#16431); the bare line is the one it can move.
+  "sqlalchemy>=2.0",
+  "sqlalchemy[asyncio]",
+  "psycopg>=3.2",
+  "psycopg[binary]",
   # 1.17: `alembic.ini`'s ruff hooks are `type = module`, which arrived there.
   "alembic>=1.17",
   "pydantic>=2.9",
