@@ -10,6 +10,10 @@ asked = "2026-12-15"
 # The stack and its database moved here from DESKTOP-ML5F3PJ on 2026-12-14 (devkit's
 # `devkit.dashboardHost`); that PC's database is a stale copy.
 on = "DESKTOP-B9FC8VP"
+# The owner turns the collector on and off in the Collectors table of devkit's dashboard.
+# Off, no sale is stored: on 2026-12-30, a week after the last one, the 7 days below held
+# none and the second number could not be computed. On, both are measured.
+owner_switch = ['{python} "{checkout}/checks/own_offers.py" switch']
 
 # Both read what the Market page shows: the fitted values the rates job stores hourly for
 # the operator's market (softcore ladder RotW), and the real sales they were fitted from.
